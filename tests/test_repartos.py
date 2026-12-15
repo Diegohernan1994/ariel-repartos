@@ -1,0 +1,142 @@
+import os
+import tempfile
+import unittest
+
+import db
+from routing_service import build_google_maps_leg_url, build_optimized_route
+from voice_parser import parse_deliveries_heuristic
+
+
+class TestArielRepartos(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        os.environ["DATA_DIR"] = self.tmpdir.name
+        db.init_db()
+
+    def tearDown(self):
+        self.tmpdir.cleanup()
+
+    def test_parse_single_cordoba_voice_order(self):
+        text = "Av. Colón 2450, entregar de 14 a 16 hs, cliente Juan Perez, cobra 35 mil en efectivo, perfil Córdoba Hogar, tel 3516123456"
+        items = parse_deliveries_heuristic(text, known_profiles=["Córdoba Hogar", "Perfil Principal"], default_date="2026-12-15")
+        self.assertEqual(len(items), 1)
+        it = items[0]
+        self.assertIn("Colón 2450", it["address_raw"])
+        self.assertEqual(it["time_from"], "14:00")
+        self.assertEqual(it["time_to"], "16:00")
+        self.assertEqual(it["time_slot"], "siesta")
+        self.assertEqual(it["amount_ars"], 35000)
+        self.assertEqual(it["payment_status"], "contra_entrega")
+        self.assertEqual(it["facebook_profile"], "Córdoba Hogar")
+        self.assertEqual(it["customer_name"], "Juan Perez")
+        self.assertEqual(it["customer_phone"], "3516123456")
+
+    def test_parse_multi_orders_gran_cordoba(self):
+        text = (
+            "Av. Rafael Núñez 4150 de 10 a 12 cliente María ya pagó\n"
+            "Av. Bodereau 8200 Villa Allende entre 17 y 19 cobra 42500"
+        )
+        items = parse_deliveries_heuristic(text, default_date="2026-12-15")
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0]["time_slot"], "manana")
+        self.assertEqual(items[0]["payment_status"], "pagado")
+        self.assertEqual(items[1]["locality"], "Villa Allende")
+        self.assertEqual(items[1]["time_slot"], "tarde")
+        self.assertEqual(items[1]["amount_ars"], 42500)
+
+    def test_route_respects_time_slots_and_splits_google_maps_legs(self):
+        settings = db.get_settings()
+        # Create 12 deliveries: 2 tarde, 10 manana -> manana must come first, and Google Maps legs must split 10 + 2
+        created = []
+        for i in range(10):
+            d = db.create_delivery(
+                {
+                    "delivery_date": "2026-12-15",
+                    "address_raw": f"Calle Mañana {100 + i}",
+                    "locality": "Córdoba",
+                    "lat": -31.41 - (i * 0.005),
+                    "lng": -64.18 - (i * 0.004),
+                    "geocode_status": "ok",
+                    "time_from": "10:00",
+                    "time_to": "12:00",
+                    "time_slot": "manana",
+                }
+            )
+            created.append(d)
+        for j in range(2):
+            d = db.create_delivery(
+                {
+                    "delivery_date": "2026-12-15",
+                    "address_raw": f"Calle Tarde {200 + j}",
+                    "locality": "Villa Allende",
+                    "lat": -31.295 - (j * 0.004),
+                    "lng": -64.295,
+                    "geocode_status": "ok",
+                    "time_from": "17:00",
+                    "time_to": "19:00",
+                    "time_slot": "tarde",
+                }
+            )
+            created.append(d)
+
+        route = build_optimized_route(created, settings, persist_order=True)
+        self.assertEqual(route["total_stops"], 12)
+        self.assertEqual(len(route["legs"]), 2)
+        self.assertEqual(route["legs"][0]["stop_count"], 10)
+        self.assertEqual(route["legs"][1]["stop_count"], 2)
+        # First 10 stops must all be 'manana', last 2 must be 'tarde'
+        self.assertTrue(all(s["time_slot"] == "manana" for s in route["ordered_stops"][:10]))
+        self.assertTrue(all(s["time_slot"] == "tarde" for s in route["ordered_stops"][10:]))
+        self.assertTrue(route["legs"][0]["google_maps_url"].startswith("https://www.google.com/maps/dir/?"))
+
+    def test_google_maps_url_format(self):
+        url = build_google_maps_leg_url(
+            "-31.416687,-64.183419",
+            [
+                {"lat": -31.40, "lng": -64.19},
+                {"lat": -31.38, "lng": -64.22},
+            ],
+        )
+        self.assertIn("origin=-31.416687,-64.183419", url)
+        self.assertIn("destination=-31.380000,-64.220000", url)
+        self.assertIn("waypoints=-31.400000,-64.190000", url)
+
+    def test_history_filters_and_profile_summary(self):
+        db.create_delivery(
+            {
+                "delivery_date": "2026-12-10",
+                "address_raw": "Av. Colón 1200",
+                "customer_name": "Carlos",
+                "facebook_profile": "Córdoba Hogar",
+                "amount_ars": 25000,
+                "status": "entregado",
+            }
+        )
+        db.create_delivery(
+            {
+                "delivery_date": "2026-12-15",
+                "address_raw": "Bv. Chacabuco 500",
+                "customer_name": "Lucía",
+                "facebook_profile": "Perfil Principal",
+                "amount_ars": 18000,
+                "status": "pendiente",
+            }
+        )
+
+        all_hist = db.list_deliveries_history()
+        self.assertEqual(all_hist["summary"]["total"], 2)
+        self.assertEqual(all_hist["summary"]["delivered"], 1)
+        self.assertEqual(all_hist["summary"]["collected_ars"], 25000)
+        self.assertEqual(all_hist["summary"]["pending_ars"], 18000)
+
+        only_hogar = db.list_deliveries_history(facebook_profile="Córdoba Hogar")
+        self.assertEqual(only_hogar["summary"]["total"], 1)
+        self.assertEqual(only_hogar["deliveries"][0]["customer_name"], "Carlos")
+
+        by_search = db.list_deliveries_history(query="Chacabuco")
+        self.assertEqual(by_search["summary"]["total"], 1)
+        self.assertEqual(by_search["deliveries"][0]["customer_name"], "Lucía")
+
+
+if __name__ == "__main__":
+    unittest.main()
