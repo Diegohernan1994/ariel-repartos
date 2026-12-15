@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ariel Repartos — Córdoba y Alrededores</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#1976d2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Ariel Repartos" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -525,6 +532,7 @@
         <input type="text" id="top-search-input" placeholder="Buscar dirección, cliente..." />
       </div>
       <div class="date-bar">
+        <button type="button" class="btn-top hidden" id="btn-install-app">Instalar App</button>
         <button type="button" class="btn-top" id="btn-today">Hoy</button>
         <input type="date" id="date-picker" />
       </div>
@@ -1616,6 +1624,41 @@
         });
         await Promise.all([loadSettings(), loadDeliveries()]);
       }
+
+      // === PWA (Instalable como App Web) ===
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+      let deferredInstallPrompt = null;
+      const installBtn = document.getElementById('btn-install-app');
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (installBtn && !isStandalone) installBtn.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if (installBtn) installBtn.classList.add('hidden');
+      });
+
+      if (isIos && !isStandalone && installBtn) {
+        installBtn.classList.remove('hidden');
+      }
+
+      installBtn?.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice.catch(() => {});
+          deferredInstallPrompt = null;
+          installBtn.classList.add('hidden');
+        } else if (isIos) {
+          alert('Para instalar en iPhone: tocá el botón Compartir (cuadrado con flecha arriba) y elegí "Agregar a inicio".');
+        }
+      });
 
       boot();
     })();

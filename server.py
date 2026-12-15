@@ -24,6 +24,7 @@ from voice_parser import infer_time_slot, parse_deliveries_from_text, transcribe
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PUBLIC_DIR = os.path.join(BASE_DIR, "public")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def _mask_secret(value: str) -> str:
@@ -67,8 +68,10 @@ class RepartosHandler(BaseHTTPRequestHandler):
         with open(full_path, "rb") as f:
             data = f.read()
         self.send_response(200)
-        self.send_header("Content-Type", (mime or "application/octet-stream") + ("; charset=utf-8" if (mime or "").startswith("text/") else ""))
+        self.send_header("Content-Type", (mime or "application/octet-stream") + ("; charset=utf-8" if (mime or "").startswith("text/") or (mime or "").endswith("+json") else ""))
         self.send_header("Content-Length", str(len(data)))
+        if clean == "sw.js":
+            self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         self.wfile.write(data)
 
