@@ -314,6 +314,8 @@ def _call_openai_parse(text: str, settings: dict, default_date: str) -> list[dic
     if not api_key:
         return None
     model = (settings.get("ai_model") or "gpt-4o-mini").strip()
+    if "gemini" in model.lower():
+        model = "gpt-4o-mini"
     prompt = (
         "Extraé entregas de reparto en Córdoba Capital y Gran Córdoba (Argentina) en JSON estricto.\n"
         f"Fecha por defecto: {default_date}. Extraé el perfil de Facebook si se menciona en el dictado.\n"
@@ -402,12 +404,71 @@ def parse_deliveries_from_text(text: str, settings: dict, default_date: str = ""
     return normalized, used_engine
 
 
+def _transcribe_with_openai_whisper(audio_bytes: bytes, mime_type: str, api_key: str) -> str:
+    clean_mime = (mime_type or "audio/webm").split(";")[0].strip().lower()
+    ext = "webm"
+    if "ogg" in clean_mime or "opus" in clean_mime:
+        ext = "ogg"
+    elif "mp4" in clean_mime or "m4a" in clean_mime:
+        ext = "m4a"
+    elif "mpeg" in clean_mime or "mp3" in clean_mime:
+        ext = "mp3"
+    elif "wav" in clean_mime:
+        ext = "wav"
+
+    boundary = "----ArielRepartosWhisperBoundary7f9c"
+    parts: list[bytes] = []
+
+    def add_field(name: str, value: str) -> None:
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+
+    add_field("model", "whisper-1")
+    add_field("language", "es")
+    add_field(
+        "prompt",
+        "Reparto en Córdoba Capital y Gran Córdoba, Argentina: Av. Colón, Rafael Núñez, Chacabuco, Nueva Córdoba, Villa Allende, La Calera, Carlos Paz, Alta Gracia, Mendiolaza, Río Ceballos.",
+    )
+    parts.append(
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="file"; filename="audio.{ext}"\r\n'
+        f"Content-Type: {clean_mime}\r\n\r\n".encode("utf-8")
+        + audio_bytes
+        + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    )
+    body = b"".join(parts)
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/audio/transcriptions",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return (data.get("text") or "").strip()
+
+
 def transcribe_audio_bytes(audio_bytes: bytes, mime_type: str, settings: dict) -> tuple[str, str]:
     """Transcribe audio bytes (ogg/webm/m4a/wav) to Spanish text."""
     api_key = (settings.get("ai_api_key") or "").strip()
     provider = (settings.get("ai_provider") or "gemini").lower()
 
-    # 1. Gemini native multimodal audio transcription (no ffmpeg needed!)
+    # 1. OpenAI Whisper transcription (when provider is openai)
+    if api_key and provider == "openai":
+        try:
+            txt = _transcribe_with_openai_whisper(audio_bytes, mime_type, api_key)
+            if txt:
+                return txt, "openai-whisper"
+        except Exception:
+            pass
+
+    # 2. Gemini native multimodal audio transcription (no ffmpeg needed!)
     if api_key and provider == "gemini":
         model = (settings.get("ai_model") or "gemini-2.5-flash").strip()
         clean_mime = (mime_type or "audio/ogg").split(";")[0].strip()
