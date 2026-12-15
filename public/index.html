@@ -51,6 +51,47 @@
       font-family: inherit;
     }
 
+    /* === BARRA SUPERIOR INSTALAR APP (ARRIBA DEL HEADER) === */
+    .pwa-install-bar {
+      background: #0f3f7a;
+      color: #ffffff;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 500;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pwa-install-bar .pwa-install-cta {
+      background: #ffffff;
+      color: #0f3f7a;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pwa-install-bar .pwa-install-cta:hover {
+      background: #e8f1fd;
+    }
+    .pwa-install-close {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+    .pwa-install-close:hover {
+      color: #ffffff;
+    }
+
     /* === TOPBAR AZUL ESTILO MEERKAT CRM === */
     .topbar {
       background: var(--blue);
@@ -521,6 +562,12 @@
   </style>
 </head>
 <body>
+  <div id="pwa-install-bar" class="pwa-install-bar hidden" role="region" aria-label="Instalar aplicación">
+    <span>Usá Ariel Repartos como app en tu PC o celular</span>
+    <button type="button" class="pwa-install-cta" id="btn-install-app">Instalar App</button>
+    <button type="button" class="pwa-install-close" id="btn-dismiss-install" aria-label="Ocultar aviso">&times;</button>
+  </div>
+
   <header class="topbar">
     <div class="brand-title">Ariel Repartos</div>
     <div class="topbar-right">
@@ -532,7 +579,6 @@
         <input type="text" id="top-search-input" placeholder="Buscar dirección, cliente..." />
       </div>
       <div class="date-bar">
-        <button type="button" class="btn-top hidden" id="btn-install-app">Instalar App</button>
         <button type="button" class="btn-top" id="btn-today">Hoy</button>
         <input type="date" id="date-picker" />
       </div>
@@ -1625,36 +1671,74 @@
         await Promise.all([loadSettings(), loadDeliveries()]);
       }
 
-      // === PWA (Instalable como App Web) ===
+      // === PWA (Instalable como App Web, barra arriba del header) ===
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
       }
       let deferredInstallPrompt = null;
+      const installBar = document.getElementById('pwa-install-bar');
       const installBtn = document.getElementById('btn-install-app');
+      const dismissInstallBtn = document.getElementById('btn-dismiss-install');
+      const INSTALLED_KEY = 'ariel_repartos_pwa_installed';
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+        window.navigator.standalone === true;
+
+      if (isStandalone) {
+        try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
+      }
+
+      function isAlreadyInstalled() {
+        if (isStandalone) return true;
+        try {
+          if (localStorage.getItem(INSTALLED_KEY) === '1') return true;
+        } catch {}
+        return false;
+      }
+
+      function hideInstallBar() {
+        installBar?.classList.add('hidden');
+      }
+
+      function showInstallBar() {
+        if (!isAlreadyInstalled()) {
+          installBar?.classList.remove('hidden');
+        }
+      }
 
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
-        if (installBtn && !isStandalone) installBtn.classList.remove('hidden');
+        // Si el navegador volvió a ofrecer instalación es porque no está instalada (o fue desinstalada)
+        if (!isStandalone) {
+          try { localStorage.removeItem(INSTALLED_KEY); } catch {}
+          showInstallBar();
+        }
       });
 
       window.addEventListener('appinstalled', () => {
         deferredInstallPrompt = null;
-        if (installBtn) installBtn.classList.add('hidden');
+        try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
+        hideInstallBar();
       });
 
-      if (isIos && !isStandalone && installBtn) {
-        installBtn.classList.remove('hidden');
+      if (isIos && !isAlreadyInstalled()) {
+        showInstallBar();
       }
+
+      dismissInstallBtn?.addEventListener('click', hideInstallBar);
 
       installBtn?.addEventListener('click', async () => {
         if (deferredInstallPrompt) {
           deferredInstallPrompt.prompt();
-          await deferredInstallPrompt.userChoice.catch(() => {});
+          const choice = await deferredInstallPrompt.userChoice.catch(() => null);
           deferredInstallPrompt = null;
-          installBtn.classList.add('hidden');
+          if (choice && choice.outcome === 'accepted') {
+            try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
+            hideInstallBar();
+          }
         } else if (isIos) {
           alert('Para instalar en iPhone: tocá el botón Compartir (cuadrado con flecha arriba) y elegí "Agregar a inicio".');
         }
