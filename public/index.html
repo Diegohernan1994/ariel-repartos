@@ -852,6 +852,16 @@
         <h3 id="modal-title">Nueva entrega</h3>
         <button type="button" class="btn btn-outline btn-sm" id="btn-close-modal">Cerrar</button>
       </div>
+      <div class="crm-card" style="background:#f8fafc; border-color:#dbeafe; margin-bottom:14px; padding:11px 12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:600; color:#1e3a8a;">Completar automáticamente por voz</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="btn-modal-speech" class="btn btn-primary btn-sm">Dictar y autocompletar</button>
+            <button type="button" id="btn-modal-record" class="btn btn-outline btn-sm">Grabar audio</button>
+          </div>
+        </div>
+        <div id="modal-voice-status" class="status-line hidden"></div>
+      </div>
       <form id="delivery-form" class="form-grid">
         <input type="hidden" id="f-id" />
         <div class="field field-full">
@@ -1328,12 +1338,179 @@
         document.getElementById('f-payment').value = item ? (item.payment_status || 'contra_entrega') : 'contra_entrega';
         document.getElementById('f-product').value = item ? (item.product_summary || '') : '';
         document.getElementById('f-notes').value = item ? (item.notes || '') : '';
+        setModalVoiceStatus('');
         editModal.classList.remove('hidden');
       }
-      function closeModal() { editModal.classList.add('hidden'); }
+      function closeModal() {
+        stopModalVoice();
+        editModal.classList.add('hidden');
+      }
       document.getElementById('btn-open-manual').addEventListener('click', () => openModal(null));
       document.getElementById('btn-close-modal').addEventListener('click', closeModal);
       document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
+
+      // === AUTOCOMPLETAR MODAL CON VOZ (Dictado en vivo + Grabación Whisper/IA) ===
+      const modalVoiceStatus = document.getElementById('modal-voice-status');
+      const btnModalSpeech = document.getElementById('btn-modal-speech');
+      const btnModalRecord = document.getElementById('btn-modal-record');
+      let modalRecog = null;
+      let modalListening = false;
+      let modalRecorder = null;
+      let modalRecording = false;
+      let modalAudioChunks = [];
+
+      function setModalVoiceStatus(msg, cls = '') {
+        if (!modalVoiceStatus) return;
+        if (!msg) {
+          modalVoiceStatus.className = 'status-line hidden';
+          modalVoiceStatus.textContent = '';
+          return;
+        }
+        modalVoiceStatus.className = 'status-line ' + cls;
+        modalVoiceStatus.textContent = msg;
+      }
+
+      function stopModalVoice() {
+        if (modalListening && modalRecog) {
+          try { modalRecog.abort(); } catch {}
+          modalListening = false;
+        }
+        if (modalRecording && modalRecorder) {
+          try { modalRecorder.stop(); } catch {}
+          modalRecording = false;
+        }
+      }
+
+      function fillModalFieldsFromParsed(d) {
+        if (!d) return;
+        if (d.address_raw) document.getElementById('f-address').value = d.address_raw;
+        if (d.locality) document.getElementById('f-locality').value = d.locality;
+        if (d.time_slot) document.getElementById('f-slot').value = d.time_slot;
+        if (d.time_from) document.getElementById('f-from').value = d.time_from;
+        if (d.time_to) document.getElementById('f-to').value = d.time_to;
+        if (d.customer_name) document.getElementById('f-name').value = d.customer_name;
+        if (d.customer_phone) document.getElementById('f-phone').value = d.customer_phone;
+        if (d.facebook_profile) document.getElementById('f-profile').value = d.facebook_profile;
+        if (d.amount_ars) document.getElementById('f-amount').value = Number(d.amount_ars);
+        if (d.payment_status) document.getElementById('f-payment').value = d.payment_status;
+        if (d.product_summary) document.getElementById('f-product').value = d.product_summary;
+        if (d.notes) document.getElementById('f-notes').value = d.notes;
+      }
+
+      async function autofillModalFromPayload(payload) {
+        setModalVoiceStatus('Analizando dictado y completando campos...', '');
+        try {
+          const res = await api('/api/deliveries/parse-voice', {
+            method: 'POST',
+            body: JSON.stringify({
+              delivery_date: state.date,
+              save: false,
+              source: 'voz_web',
+              ...payload,
+            }),
+          });
+          const first = (res.deliveries || [])[0];
+          if (!first) {
+            setModalVoiceStatus('No pude extraer los datos del audio. Probá dictar calle, altura y horario.', 'err');
+            return;
+          }
+          fillModalFieldsFromParsed(first);
+          setModalVoiceStatus(
+            `Listo (${res.parse_engine}): "${res.transcript || ''}". Revisá los campos y tocá Guardar entrega.`,
+            'ok'
+          );
+        } catch (err) {
+          setModalVoiceStatus(err.message, 'err');
+        }
+      }
+
+      if (SpeechAPI && btnModalSpeech) {
+        modalRecog = new SpeechAPI();
+        modalRecog.lang = 'es-AR';
+        modalRecog.interimResults = true;
+        modalRecog.continuous = false;
+        let modalTranscript = '';
+
+        modalRecog.onstart = () => {
+          modalListening = true;
+          modalTranscript = '';
+          btnModalSpeech.classList.add('btn-mic-active');
+          btnModalSpeech.textContent = 'Detener y completar';
+          setModalVoiceStatus('Escuchando... decí dirección, horario, cliente, monto y perfil de Facebook.', 'ok');
+        };
+        modalRecog.onresult = (ev) => {
+          let preview = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const chunk = ev.results[i][0]?.transcript || '';
+            if (ev.results[i].isFinal) modalTranscript = (modalTranscript + ' ' + chunk).trim();
+            else preview += chunk;
+          }
+          const shown = (modalTranscript + ' ' + preview).trim();
+          if (shown) setModalVoiceStatus('Escuché: "' + shown + '"', 'ok');
+        };
+        modalRecog.onerror = (ev) => {
+          modalListening = false;
+          btnModalSpeech.classList.remove('btn-mic-active');
+          btnModalSpeech.textContent = 'Dictar y autocompletar';
+          if (ev.error !== 'aborted') {
+            setModalVoiceStatus('Error de micrófono: ' + (ev.error || 'permiso denegado') + '. Probá con Grabar audio.', 'err');
+          }
+        };
+        modalRecog.onend = () => {
+          const had = modalListening;
+          modalListening = false;
+          btnModalSpeech.classList.remove('btn-mic-active');
+          btnModalSpeech.textContent = 'Dictar y autocompletar';
+          if (had && modalTranscript.trim()) {
+            autofillModalFromPayload({ text: modalTranscript.trim() });
+          }
+        };
+
+        btnModalSpeech.addEventListener('click', () => {
+          if (modalListening) modalRecog.stop();
+          else modalRecog.start();
+        });
+      } else if (btnModalSpeech) {
+        btnModalSpeech.classList.add('hidden');
+      }
+
+      btnModalRecord?.addEventListener('click', async () => {
+        if (modalRecording && modalRecorder) {
+          modalRecorder.stop();
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          modalAudioChunks = [];
+          modalRecorder = new MediaRecorder(stream);
+          modalRecorder.ondataavailable = (ev) => {
+            if (ev.data.size > 0) modalAudioChunks.push(ev.data);
+          };
+          modalRecorder.onstop = () => {
+            const wasActive = modalRecording;
+            modalRecording = false;
+            btnModalRecord.classList.remove('btn-mic-active');
+            btnModalRecord.textContent = 'Grabar audio';
+            stream.getTracks().forEach((t) => t.stop());
+            if (!wasActive || !modalAudioChunks.length) return;
+            const mime = modalRecorder.mimeType || 'audio/webm';
+            const blob = new Blob(modalAudioChunks, { type: mime });
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const b64 = String(reader.result || '').split(',')[1] || '';
+              if (b64) autofillModalFromPayload({ audio_base64: b64, audio_mime: mime });
+            };
+            reader.readAsDataURL(blob);
+          };
+          modalRecording = true;
+          modalRecorder.start();
+          btnModalRecord.classList.add('btn-mic-active');
+          btnModalRecord.textContent = 'Detener y completar';
+          setModalVoiceStatus('Grabando audio... tocá nuevamente para transcribir y autocompletar.', 'ok');
+        } catch {
+          setModalVoiceStatus('No pude acceder al micrófono del navegador.', 'err');
+        }
+      });
 
       document.getElementById('delivery-form').addEventListener('submit', async (e) => {
         e.preventDefault();
