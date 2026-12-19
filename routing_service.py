@@ -453,7 +453,8 @@ def build_google_maps_leg_url(
     }
     if not for_navigation and origin_coord:
         params["origin"] = origin_coord
-    if for_navigation:
+    # Google Maps solo soporta dir_action=navigate de forma confiable con 1 destino (sin waypoints)
+    if for_navigation and not waypoints:
         params["dir_action"] = "navigate"
     if waypoints:
         params["waypoints"] = "|".join(waypoints)

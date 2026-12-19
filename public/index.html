@@ -1870,6 +1870,7 @@
           legsBox.innerHTML = route.legs.map((leg) => {
             const c = shiftColors[((leg.shift_number || 1) - 1) % shiftColors.length];
             const baseShort = String((route.base && route.base.address) || route.origin.address || 'base').split(',')[0];
+            const firstStopOfLeg = (leg.stops || [])[0];
             return `
               <div class="leg-card" style="border-left:4px solid ${c};">
                 <div>
@@ -1883,9 +1884,12 @@
                     Duración total (con regreso): <strong>${esc(leg.duration_label || '')}</strong> · ${leg.km || 0} km por calle · ${leg.stop_count} parada(s) + vuelta a ${esc(baseShort)}
                   </div>
                 </div>
-                <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
-                  Abrir en Google Maps
-                </a>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  ${firstStopOfLeg ? `<a href="${firstStopOfLeg.maps_single_url}" target="_blank" rel="noopener" class="btn btn-accent">Iniciar (Parada #${firstStopOfLeg.route_order})</a>` : ''}
+                  <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
+                    Ver recorrido en Maps
+                  </a>
+                </div>
               </div>
             `;
           }).join('');

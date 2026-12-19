@@ -298,8 +298,8 @@ class TestArielRepartos(unittest.TestCase):
         gps = {"lat": -31.420000, "lng": -64.190000, "address": "Mi ubicación actual (GPS)"}
         route = build_optimized_route(stops, settings, persist_order=False, use_live_osrm=False, origin_override=gps)
         self.assertTrue(route["origin"]["is_gps"])
-        self.assertIn("dir_action=navigate", route["legs"][0]["google_maps_url"])
         self.assertNotIn("origin=", route["legs"][0]["google_maps_url"])
+        self.assertIn("dir_action=navigate", route["ordered_stops"][0]["maps_single_url"])
         self.assertEqual(route["base"]["address"], "Misswapas, Córdoba, Argentina")
 
 
