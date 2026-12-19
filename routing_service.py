@@ -40,7 +40,7 @@ SLOT_DEFAULT_WINDOWS = {
 
 DWELL_MINUTES = 6  # minutos promedio para estacionar y entregar cada paquete
 MAX_IDLE_GAP_MINUTES = 45  # si hay >45 min muertos obligatorios entre paradas, conviene otra salida/turno
-MAX_STOPS_PER_GMAPS_LEG = 10  # 9 waypoints + 1 destino en URL de Google Maps
+MAX_STOPS_PER_GMAPS_LEG = 9  # hasta 9 paradas como waypoints + destino regreso a base (Misswapas) en URL de Google Maps
 
 
 def _parse_hhmm_to_min(val: str) -> int | None:
@@ -430,13 +430,21 @@ def _compute_departure_window(
     return win_from, win_to
 
 
-def build_google_maps_leg_url(origin_coord: str, stops: list[dict]) -> str:
-    """Build a direct Google Maps navigation URL for up to 10 stops (9 waypoints + 1 destination)."""
+def build_google_maps_leg_url(
+    origin_coord: str,
+    stops: list[dict],
+    return_destination_coord: str = "",
+) -> str:
+    """Build a direct Google Maps navigation URL (up to 9 waypoints + 1 destination, optionally returning to base)."""
     if not stops:
         return ""
     coords = [f"{s['lat']:.6f},{s['lng']:.6f}" for s in stops]
-    destination = coords[-1]
-    waypoints = coords[:-1]
+    if return_destination_coord:
+        waypoints = coords
+        destination = return_destination_coord
+    else:
+        destination = coords[-1]
+        waypoints = coords[:-1]
     params = {
         "api": "1",
         "origin": origin_coord,
@@ -644,11 +652,13 @@ def build_optimized_route(
         last_return_km = return_km
         last_return_min = return_min
 
-        # Split shift into Google Maps URL chunks if > 10 stops
+        # Split shift into Google Maps URL chunks (max 9 stops + return to base = 10 points in Google Maps)
+        base_coord = f"{base_lat:.6f},{base_lng:.6f}"
         chunk_origin_coord = s_origin_coord
         chunk_origin_label = s_origin_address
         for i in range(0, len(shift_enriched), MAX_STOPS_PER_GMAPS_LEG):
             chunk = shift_enriched[i : i + MAX_STOPS_PER_GMAPS_LEG]
+            is_last_chunk = (i + MAX_STOPS_PER_GMAPS_LEG) >= len(shift_enriched)
             sub_tag = f" · Parte {(i // MAX_STOPS_PER_GMAPS_LEG) + 1}" if len(shift_enriched) > MAX_STOPS_PER_GMAPS_LEG else ""
             shift_name = f"Salida {shift_idx}{sub_tag}" if len(shifts_raw) > 1 else f"Recorrido{sub_tag}"
             legs.append(
@@ -661,14 +671,22 @@ def build_optimized_route(
                     "departure_window_from": dep_win_from_str if i == 0 else chunk[0]["eta_time"],
                     "departure_window_to": dep_win_to_str if i == 0 else chunk[0]["eta_time"],
                     "departure_window_label": f"Salir entre {dep_win_from_str} y {dep_win_to_str} hs" if i == 0 else f"Continuar aprox. {chunk[0]['eta_time']} hs",
+                    "last_delivery_time": chunk[-1]["eta_time"],
                     "return_time": _min_to_hhmm(shift_return_min),
+                    "return_km": return_km if is_last_chunk else 0.0,
+                    "return_drive_minutes": return_min if is_last_chunk else 0,
+                    "includes_return_to_base": is_last_chunk,
                     "duration_minutes": shift_active_min,
                     "duration_label": _fmt_duration(shift_active_min),
                     "km": shift_km_with_return,
                     "stop_count": len(chunk),
                     "eta_start": chunk[0]["eta_time"],
                     "eta_end": chunk[-1]["eta_time"],
-                    "google_maps_url": build_google_maps_leg_url(chunk_origin_coord, chunk),
+                    "google_maps_url": build_google_maps_leg_url(
+                        chunk_origin_coord,
+                        chunk,
+                        return_destination_coord=base_coord if is_last_chunk else "",
+                    ),
                     "stops": chunk,
                 }
             )

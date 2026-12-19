@@ -79,11 +79,15 @@ class TestArielRepartos(unittest.TestCase):
             )
             created.append(d)
 
-        route = build_optimized_route(created, settings, persist_order=True)
+        route = build_optimized_route(created, settings, persist_order=True, use_live_osrm=False)
         self.assertEqual(route["total_stops"], 12)
-        self.assertEqual(len(route["legs"]), 2)
-        self.assertEqual(route["legs"][0]["stop_count"], 10)
-        self.assertEqual(route["legs"][1]["stop_count"], 2)
+        # 10 manana stops split into 9 + 1 (returning to base) + 2 tarde stops (returning to base) = 3 legs
+        self.assertEqual(len(route["legs"]), 3)
+        self.assertEqual(route["legs"][0]["stop_count"], 9)
+        self.assertEqual(route["legs"][1]["stop_count"], 1)
+        self.assertEqual(route["legs"][2]["stop_count"], 2)
+        self.assertTrue(route["legs"][1]["includes_return_to_base"])
+        self.assertIn("destination=-31.462631,-64.153703", route["legs"][2]["google_maps_url"])
         # First 10 stops must all be 'manana', last 2 must be 'tarde'
         self.assertTrue(all(s["time_slot"] == "manana" for s in route["ordered_stops"][:10]))
         self.assertTrue(all(s["time_slot"] == "tarde" for s in route["ordered_stops"][10:]))

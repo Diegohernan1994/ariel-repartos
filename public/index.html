@@ -1869,17 +1869,18 @@
         } else {
           legsBox.innerHTML = route.legs.map((leg) => {
             const c = shiftColors[((leg.shift_number || 1) - 1) % shiftColors.length];
+            const baseShort = String((route.base && route.base.address) || route.origin.address || 'base').split(',')[0];
             return `
               <div class="leg-card" style="border-left:4px solid ${c};">
                 <div>
                   <div class="crm-title">${esc(leg.label)}</div>
                   <div class="pill-row" style="margin-top:4px; margin-bottom:4px;">
                     <span class="pill pill-blue">${esc(leg.departure_window_label || ('Salir ' + leg.departure_time + ' hs'))}</span>
-                    <span class="pill">Duración: ${esc(leg.duration_label || '')}</span>
-                    <span class="pill">Regreso aprox: ${esc(leg.return_time)} hs</span>
+                    <span class="pill pill-green">Última entrega aprox: ${esc(leg.last_delivery_time || leg.eta_end)} hs</span>
+                    <span class="pill">Fin en ${esc(baseShort)}: ${esc(leg.return_time)} hs</span>
                   </div>
                   <div class="crm-sub">
-                    ${leg.km || 0} km por calle · ${leg.stop_count} parada(s) · Entregas aprox. ${esc(leg.eta_start)} a ${esc(leg.eta_end)} hs
+                    Duración total (con regreso): <strong>${esc(leg.duration_label || '')}</strong> · ${leg.km || 0} km por calle · ${leg.stop_count} parada(s) + vuelta a ${esc(baseShort)}
                   </div>
                 </div>
                 <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
@@ -1891,18 +1892,28 @@
         }
 
         const stopsBox = document.getElementById('route-stops-list');
-        stopsBox.innerHTML = route.ordered_stops.map((s) => {
+        const baseShort = String((route.base && route.base.address) || route.origin.address || 'Misswapas').split(',')[0];
+        const baseUrl = route.base && route.base.lat != null
+          ? `https://www.google.com/maps/search/?api=1&query=${route.base.lat},${route.base.lng}`
+          : '';
+        const legByShift = {};
+        (route.legs || []).forEach((leg) => {
+          if (leg.includes_return_to_base) legByShift[leg.shift_number] = leg;
+        });
+
+        const stopCardsHtml = [];
+        route.ordered_stops.forEach((s, idx) => {
           const shiftColor = shiftColors[((s.shift_number || 1) - 1) % shiftColors.length];
           const etaBadge = s.eta_status === 'tarde'
-            ? `<span class="pill pill-red">Llegada aprox: ${esc(s.eta_time)} hs (fuera de franja)</span>`
+            ? `<span class="pill pill-red">Entrega aprox: ${esc(s.eta_time)} hs (fuera de franja)</span>`
             : (s.eta_status === 'espera'
-              ? `<span class="pill pill-blue">Llegada aprox: ${esc(s.eta_time)} hs (espera ${s.wait_minutes} min)</span>`
-              : `<span class="pill pill-green">Llegada aprox: ${esc(s.eta_time)} hs</span>`);
+              ? `<span class="pill pill-blue">Entrega aprox: ${esc(s.eta_time)} hs (espera ${s.wait_minutes} min)</span>`
+              : `<span class="pill pill-green">Entrega aprox: ${esc(s.eta_time)} hs</span>`);
           const stopWa = buildWhatsAppUrl(
             s.customer_phone,
             `Hola ${s.customer_name || ''}, soy del reparto. Llego aprox. a las ${s.eta_time} hs a ${s.address_raw} con tu pedido.`
           );
-          return `
+          stopCardsHtml.push(`
             <div class="crm-card ${s.is_approx ? 'is-priority' : ''}">
               <div class="crm-row">
                 <div class="crm-person">
@@ -1922,8 +1933,32 @@
                 </div>
               </div>
             </div>
-          `;
-        }).join('') || '<div class="crm-card"><div class="crm-sub">Sin paradas ordenadas todavía.</div></div>';
+          `);
+
+          const nextStop = route.ordered_stops[idx + 1];
+          const isEndOfShift = !nextStop || nextStop.shift_number !== s.shift_number;
+          const shiftLeg = legByShift[s.shift_number];
+          if (isEndOfShift && shiftLeg) {
+            stopCardsHtml.push(`
+              <div class="crm-card" style="background:#f8fafc; border-style:dashed;">
+                <div class="crm-row">
+                  <div class="crm-person">
+                    <span class="avatar-circle avatar-slate">Fin</span>
+                    <div>
+                      <div class="crm-title">Regreso a ${esc(baseShort)} ${route.shift_count > 1 ? `(Fin Salida ${s.shift_number})` : '(Fin del recorrido)'}</div>
+                      <div class="crm-sub">+${shiftLeg.return_km || 0} km de vuelta (~${shiftLeg.return_drive_minutes || 0} min) · Última entrega ${esc(shiftLeg.last_delivery_time)} hs</div>
+                      <div class="pill-row">
+                        <span class="pill">Llegada aprox. a ${esc(baseShort)}: ${esc(shiftLeg.return_time)} hs</span>
+                      </div>
+                    </div>
+                  </div>
+                  ${baseUrl ? `<a href="${baseUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Volver a ${esc(baseShort)}</a>` : ''}
+                </div>
+              </div>
+            `);
+          }
+        });
+        stopsBox.innerHTML = stopCardsHtml.join('') || '<div class="crm-card"><div class="crm-sub">Sin paradas ordenadas todavía.</div></div>';
 
         ensureMap(route.origin.lat, route.origin.lng);
         state.mapLayer.clearLayers();
