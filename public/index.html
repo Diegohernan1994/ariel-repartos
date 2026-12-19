@@ -1010,6 +1010,28 @@
           .replace(/"/g, '&quot;');
       }
 
+      function normalizeWaPhone(raw) {
+        let digits = String(raw || '').replace(/[^\d]/g, '');
+        if (!digits) return '';
+        if (digits.startsWith('00')) digits = digits.slice(2);
+        if (digits.startsWith('549') && digits.length >= 12) return digits;
+        if (digits.startsWith('54') && !digits.startsWith('549')) {
+          let rest = digits.slice(2);
+          if (rest.startsWith('0')) rest = rest.slice(1);
+          rest = rest.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2');
+          return '549' + rest;
+        }
+        if (digits.startsWith('0')) digits = digits.slice(1);
+        digits = digits.replace(/^(\d{2,4})15(\d{6,8})$/, '$1$2');
+        return '549' + digits;
+      }
+
+      function buildWhatsAppUrl(phone, text) {
+        const waNum = normalizeWaPhone(phone);
+        if (!waNum) return '';
+        return `https://wa.me/${waNum}${text ? '?text=' + encodeURIComponent(text) : ''}`;
+      }
+
       function initials(name, fallbackAddr) {
         const src = (name || fallbackAddr || 'AR').trim();
         const parts = src.split(/\s+/);
@@ -1107,10 +1129,10 @@
             const mapsHref = (d.lat != null && d.lng != null)
               ? `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`
               : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address_raw + ', ' + (d.locality || 'Córdoba') + ', Argentina')}`;
-            const cleanPhone = String(d.customer_phone || '').replace(/[^\d]/g, '');
-            const waHref = cleanPhone
-              ? `https://wa.me/${cleanPhone.startsWith('54') ? cleanPhone : '549' + cleanPhone}?text=${encodeURIComponent('Hola ' + (d.customer_name || '') + ', soy del reparto. Voy hacia ' + d.address_raw + ' con tu pedido.')}`
-              : '';
+            const waHref = buildWhatsAppUrl(
+              d.customer_phone,
+              'Hola ' + (d.customer_name || '') + ', soy del reparto. Voy hacia ' + d.address_raw + ' con tu pedido.'
+            );
 
             return `
               <div class="crm-card ${hasWindow ? 'is-priority' : ''}">
@@ -1120,7 +1142,7 @@
                       ${d.route_order > 0 ? `#${d.route_order} · ` : ''}${esc(d.address_raw)}
                     </div>
                     <div class="crm-sub">
-                      ${esc(d.locality || 'Córdoba')}${d.customer_name ? ` · ${esc(d.customer_name)}` : ''}${d.customer_phone ? ` (${esc(d.customer_phone)})` : ''}
+                      ${esc(d.locality || 'Córdoba')}${d.customer_name ? ` · ${esc(d.customer_name)}` : ''}${waHref ? ` · <a href="${waHref}" target="_blank" rel="noopener" style="color:#15803d; font-weight:600; text-decoration:underline;">WhatsApp ${esc(d.customer_phone)}</a>` : ''}
                     </div>
                   </div>
                   <div class="card-actions-mini">
@@ -1131,7 +1153,7 @@
                       </svg>
                     </a>
                     ${waHref ? `
-                      <a class="icon-btn" href="${waHref}" target="_blank" rel="noopener" title="Avisar por WhatsApp" aria-label="Avisar por WhatsApp">
+                      <a class="icon-btn" style="color:#16a34a;" href="${waHref}" target="_blank" rel="noopener" title="Abrir WhatsApp sin agendar" aria-label="Abrir WhatsApp sin agendar">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                           <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" />
                         </svg>
@@ -1654,6 +1676,10 @@
               : (s.eta_status === 'espera'
                 ? `<span class="pill pill-blue">Llegada aprox: ${esc(s.eta_time)} hs (espera ${s.wait_minutes} min)</span>`
                 : `<span class="pill pill-green">Llegada aprox: ${esc(s.eta_time)} hs</span>`);
+            const stopWa = buildWhatsAppUrl(
+              s.customer_phone,
+              `Hola ${s.customer_name || ''}, soy del reparto. Llego aprox. a las ${s.eta_time} hs a ${s.address_raw} con tu pedido.`
+            );
             return `
               <div class="crm-card ${s.is_approx ? 'is-priority' : ''}">
                 <div class="crm-row">
@@ -1661,14 +1687,17 @@
                     <span class="avatar-circle" style="${s.is_approx ? 'background:#d97706;' : ''}">${s.route_order}</span>
                     <div>
                       <div class="crm-title">${esc(s.address_raw)} · ${esc(s.locality)}</div>
-                      <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km (~${s.drive_minutes} min)</div>
+                      <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km (~${s.drive_minutes} min)${stopWa ? ` · <a href="${stopWa}" target="_blank" rel="noopener" style="color:#15803d; font-weight:600; text-decoration:underline;">WhatsApp ${esc(s.customer_phone)}</a>` : ''}</div>
                       <div class="pill-row">
                         ${etaBadge}
                         ${s.is_approx ? '<span class="pill pill-amber">Solo dirección más cercana — verificar altura</span>' : ''}
                       </div>
                     </div>
                   </div>
-                  <a href="${s.maps_single_url}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ir a esta parada</a>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0;">
+                    ${stopWa ? `<a href="${stopWa}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="color:#15803d; border-color:#86efac;">WhatsApp</a>` : ''}
+                    <a href="${s.maps_single_url}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ir a esta parada</a>
+                  </div>
                 </div>
               </div>
             `;
@@ -1857,12 +1886,16 @@
           const timeText = (d.time_from || d.time_to)
             ? `${d.time_from || '...'} a ${d.time_to || '...'}`
             : slotLabel(d.time_slot);
+          const histWa = buildWhatsAppUrl(
+            d.customer_phone,
+            `Hola ${d.customer_name || ''}, te escribimos por tu entrega en ${d.address_raw}.`
+          );
           return `
             <div class="crm-card ${d.status === 'entregado' ? 'is-done' : ''}">
               <div class="crm-row">
                 <div>
                   <div class="crm-title">${esc(d.delivery_date)} · ${esc(d.address_raw)} (${esc(d.locality || 'Córdoba')})</div>
-                  <div class="crm-sub">${d.customer_name ? `Cliente: ${esc(d.customer_name)}` : ''} ${d.customer_phone ? `· ${esc(d.customer_phone)}` : ''}</div>
+                  <div class="crm-sub">${d.customer_name ? `Cliente: ${esc(d.customer_name)}` : ''}${histWa ? ` · <a href="${histWa}" target="_blank" rel="noopener" style="color:#15803d; font-weight:600; text-decoration:underline;">WhatsApp ${esc(d.customer_phone)}</a>` : ''}</div>
                   <div class="pill-row">
                     ${stBadge}
                     ${d.archived ? '<span class="pill">Archivado</span>' : ''}
