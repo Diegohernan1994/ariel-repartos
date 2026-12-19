@@ -188,6 +188,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
             audio_b64 = (body.get("audio_base64") or "").strip()
             audio_mime = (body.get("audio_mime") or "audio/webm").strip()
             save_directly = bool(body.get("save", True))
+            is_chat = bool(body.get("is_chat", False))
             source = (body.get("source") or "voz_web").strip()
             transcript_engine = ""
 
@@ -203,7 +204,12 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": "No recibí texto ni audio para procesar."}, 400)
                 return
 
-            parsed_items, parse_engine = parse_deliveries_from_text(text, settings, default_date=date_str)
+            parsed_items, parse_engine = parse_deliveries_from_text(
+                text,
+                settings,
+                default_date=date_str,
+                is_chat=is_chat,
+            )
             if not parsed_items:
                 self._send_json(
                     {

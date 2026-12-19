@@ -653,8 +653,12 @@
               <textarea
                 id="voice-text"
                 rows="3"
-                placeholder="Ej: Av. Colón 2450 de 14 a 16, cliente Juan, cobra 35 mil, perfil Córdoba Hogar"
+                placeholder="Dictá entregas, pegá una lista o pegá el chat completo de la venta..."
               ></textarea>
+              <label style="display:flex; align-items:center; gap:7px; margin-top:7px; font-size:12px; color:#374151; cursor:pointer;">
+                <input type="checkbox" id="voice-is-chat" style="width:auto;" />
+                Es un chat completo (extraer 1 sola venta con el último acuerdo)
+              </label>
               <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
                 <button type="button" id="btn-parse-save" class="btn btn-primary btn-sm">Procesar y cargar</button>
                 <button type="button" id="btn-clear-voice" class="btn btn-outline btn-sm">Limpiar</button>
@@ -1369,6 +1373,7 @@
             body: JSON.stringify({
               delivery_date: state.date,
               text: txt,
+              is_chat: Boolean(document.getElementById('voice-is-chat')?.checked),
               save: true,
               source: 'voz_web',
             }),

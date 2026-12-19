@@ -309,16 +309,26 @@ def _call_gemini_parse(text: str, settings: dict, default_date: str) -> list[dic
     return None
 
 
-def _call_openai_parse(text: str, settings: dict, default_date: str) -> list[dict] | None:
+def _call_openai_parse(text: str, settings: dict, default_date: str, is_chat: bool = False) -> list[dict] | None:
     api_key = (settings.get("ai_api_key") or "").strip()
     if not api_key:
         return None
     model = (settings.get("ai_model") or "gpt-4o-mini").strip()
     if "gemini" in model.lower():
         model = "gpt-4o-mini"
+    mode_rule = (
+        "El texto es un CHAT COMPLETO de una sola venta (Facebook Marketplace / WhatsApp). "
+        "Descartá saludos y charla irrelevante, priorizá siempre la ÚLTIMA dirección, horario, producto y monto acordados, "
+        "y devolvé EXACTAMENTE 1 sola entrega en el array."
+        if is_chat
+        else "Si el texto es un chat/conversación de una sola venta con varias líneas, devolvé 1 sola entrega con el último acuerdo. "
+        "Si es una lista o dictado con varias direcciones distintas de entrega, devolvé una entrega por cada dirección."
+    )
     prompt = (
         "Extraé entregas de reparto en Córdoba Capital y Gran Córdoba (Argentina) en JSON estricto.\n"
-        f"Fecha por defecto: {default_date}. Extraé el perfil de Facebook si se menciona en el dictado.\n"
+        f"{mode_rule}\n"
+        f"Fecha por defecto: {default_date}. Extraé el perfil de Facebook si se menciona, el nombre/teléfono del comprador, "
+        "el producto acordado, el monto final en ARS y si ya pagó, transfiere o cobra contra entrega.\n"
         'Formato exacto: {"deliveries":[{"delivery_date":"YYYY-MM-DD","address_raw":"","locality":"Córdoba",'
         '"time_from":"","time_to":"","time_slot":"manana|siesta|tarde|noche|cualquiera","customer_name":"",'
         '"customer_phone":"","facebook_profile":"","product_summary":"","amount_ars":0,'
@@ -352,7 +362,12 @@ def _call_openai_parse(text: str, settings: dict, default_date: str) -> list[dic
     return None
 
 
-def parse_deliveries_from_text(text: str, settings: dict, default_date: str = "") -> tuple[list[dict], str]:
+def parse_deliveries_from_text(
+    text: str,
+    settings: dict,
+    default_date: str = "",
+    is_chat: bool = False,
+) -> tuple[list[dict], str]:
     target_date = default_date or today_cordoba()
     provider = (settings.get("ai_provider") or "gemini").lower()
     items = None
@@ -360,7 +375,7 @@ def parse_deliveries_from_text(text: str, settings: dict, default_date: str = ""
 
     if settings.get("ai_api_key"):
         if provider == "openai":
-            items = _call_openai_parse(text, settings, target_date)
+            items = _call_openai_parse(text, settings, target_date, is_chat=is_chat)
             if items:
                 used_engine = "openai"
         else:
@@ -369,11 +384,14 @@ def parse_deliveries_from_text(text: str, settings: dict, default_date: str = ""
                 used_engine = "gemini"
 
     if not items:
+        source_text = " ".join(text.splitlines()) if is_chat else text
         items = parse_deliveries_heuristic(
-            text,
+            source_text,
             known_profiles=settings.get("facebook_profiles") or [],
             default_date=target_date,
         )
+        if is_chat and len(items) > 1:
+            items = items[:1]
         used_engine = "heuristic"
 
     normalized = []
