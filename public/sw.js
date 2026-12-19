@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ariel-repartos-v1';
+const CACHE_NAME = 'ariel-repartos-v2';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/health/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/health/') || url.pathname.endsWith('.apk') || url.pathname.startsWith('/.well-known/')) return;
 
   event.respondWith(
     fetch(req)

@@ -314,6 +314,81 @@ class TestArielRepartos(unittest.TestCase):
         self.assertIn("dir_action=navigate", route["ordered_stops"][0]["maps_single_url"])
         self.assertEqual(route["base"]["address"], "Misswapas, Córdoba, Argentina")
 
+    def test_assistant_full_conversation_commands(self):
+        from assistant_service import execute_assistant_command
+
+        settings = db.get_settings()
+        d1 = db.create_delivery(
+            {
+                "delivery_date": "2026-12-19",
+                "customer_name": "Sofía Gómez",
+                "address_raw": "Av. Hipólito Yrigoyen 325",
+                "lat": -31.425,
+                "lng": -64.187,
+                "geocode_status": "ok",
+                "time_from": "09:00",
+                "time_to": "11:00",
+                "time_slot": "manana",
+                "amount_ars": 35000,
+                "payment_status": "contra_entrega",
+                "route_order": 1,
+            }
+        )
+        d2 = db.create_delivery(
+            {
+                "delivery_date": "2026-12-19",
+                "customer_name": "Laura Fernández",
+                "address_raw": "Calle Bedoya 650",
+                "lat": -31.396,
+                "lng": -64.179,
+                "geocode_status": "ok",
+                "time_from": "13:00",
+                "time_to": "15:00",
+                "time_slot": "siesta",
+                "amount_ars": 42000,
+                "payment_status": "contra_entrega",
+                "route_order": 2,
+            }
+        )
+
+        # 1. Pregunta de resumen / cobro (no modifica nada, responde con datos reales)
+        r_cobro = execute_assistant_command("¿Cuánto tengo para cobrar hoy?", "2026-12-19", settings)
+        self.assertIn("$77.000", r_cobro["reply"])
+        self.assertEqual(len(r_cobro["actions_done"]), 0)
+
+        # 2. Pregunta de próxima parada
+        r_next = execute_assistant_command("¿Cuál es la próxima parada?", "2026-12-19", settings)
+        self.assertIn("Yrigoyen 325", r_next["reply"])
+
+        # 3. Reprogramar por horario (NO debe duplicar la entrega!)
+        r_resch = execute_assistant_command("Cambiá Bedoya 650 de 16 a 18", "2026-12-19", settings)
+        self.assertEqual(len(db.list_deliveries("2026-12-19")), 2)
+        updated_d2 = db.get_delivery(d2["id"])
+        self.assertEqual(updated_d2["time_from"], "16:00")
+        self.assertEqual(updated_d2["time_to"], "18:00")
+        self.assertEqual(updated_d2["time_slot"], "tarde")
+        self.assertIn("Reprogramé", r_resch["reply"])
+
+        # 4. Marcar pagado por nombre
+        r_paid = execute_assistant_command("Sofía ya pagó", "2026-12-19", settings)
+        self.assertEqual(db.get_delivery(d1["id"])["payment_status"], "pagado")
+        self.assertIn("Pagado", r_paid["reply"])
+
+        # 5. Pedir links de Google Maps
+        r_maps = execute_assistant_command("Dame los links de Google Maps", "2026-12-19", settings)
+        self.assertTrue(r_maps["show_route_links"])
+        self.assertTrue(len(r_maps["route"]["legs"]) >= 1)
+
+        # 6. Entregar sin "ya " usando ordinal hablado
+        r_del = execute_assistant_command("Entregué la primera", "2026-12-19", settings)
+        self.assertEqual(db.get_delivery(d1["id"])["status"], "entregado")
+        self.assertIn("entregada", r_del["reply"])
+
+        # 7. Reabrir entregada
+        r_reopen = execute_assistant_command("Reabrir Sofía Gómez", "2026-12-19", settings)
+        self.assertEqual(db.get_delivery(d1["id"])["status"], "pendiente")
+        self.assertIn("Volví a pendiente", r_reopen["reply"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -77,6 +77,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         if clean.endswith(".apk"):
             self.send_header("Content-Disposition", 'attachment; filename="Ariel-Repartos.apk"')
+            self.send_header("Cache-Control", "no-store")
         if clean == "sw.js":
             self.send_header("Cache-Control", "no-cache")
         self.end_headers()
@@ -358,15 +359,20 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": "Escribí o dictá una instrucción para el recorrido."}, 400)
                 return
 
-            result = execute_assistant_command(
-                transcript,
-                date_str=date_str,
-                settings=settings,
-                departure_time=departure_time,
-                origin_override=origin_override,
-            )
-            result["transcript"] = transcript
-            self._send_json(result)
+            history = body.get("history") if isinstance(body.get("history"), list) else None
+            try:
+                result = execute_assistant_command(
+                    transcript,
+                    date_str=date_str,
+                    settings=settings,
+                    departure_time=departure_time,
+                    origin_override=origin_override,
+                    history=history,
+                )
+                result["transcript"] = transcript
+                self._send_json(result)
+            except Exception as exc:
+                self._send_json({"error": f"No pude procesar la instrucción: {exc}"}, 500)
             return
 
         if path == "/api/route/clear":

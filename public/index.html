@@ -1202,6 +1202,7 @@
     </div>
     <div class="ops-chips">
       <button type="button" class="ops-chip" data-ops="Dame los links de Google Maps">Links de Maps</button>
+      <button type="button" class="ops-chip" data-ops="Resumen de hoy">Resumen</button>
       <button type="button" class="ops-chip" data-ops="Rearmá el recorrido">Rearmar ruta</button>
       <button type="button" class="ops-chip" data-ops="Canceló la parada ">Cancelar...</button>
       <button type="button" class="ops-chip" data-ops="Ya entregué la parada ">Entregado...</button>
@@ -2603,11 +2604,6 @@
       dismissInstallBtn?.addEventListener('click', hideInstallBar);
 
       installBtn?.addEventListener('click', async () => {
-        if (isAndroid) {
-          // Descarga directa en 1 clic del APK firmado de Android
-          window.location.href = '/ariel-repartos.apk';
-          return;
-        }
         if (deferredInstallPrompt) {
           deferredInstallPrompt.prompt();
           const choice = await deferredInstallPrompt.userChoice.catch(() => null);
@@ -2616,7 +2612,19 @@
             try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
             hideInstallBar();
           }
-        } else if (isIos) {
+          return;
+        }
+        if (isAndroid) {
+          // Fallback directo al APK firmado si el navegador no ofrece instalación directa
+          const a = document.createElement('a');
+          a.href = '/ariel-repartos.apk?v=2';
+          a.download = 'Ariel-Repartos.apk';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          return;
+        }
+        if (isIos) {
           alert('Para instalar en iPhone: tocá el botón Compartir (cuadrado con flecha arriba) y elegí "Agregar a inicio".');
         }
       });
@@ -2645,12 +2653,21 @@
         opsVoiceLive.textContent = msg;
       }
 
-      function appendOpsMsg(text, who = 'bot') {
+      const opsHistory = [];
+      let opsBusy = false;
+
+      function appendOpsMsg(text, who = 'bot', isTemp = false) {
         const div = document.createElement('div');
         div.className = `ops-msg ${who === 'user' ? 'ops-msg-user' : 'ops-msg-bot'}`;
+        if (isTemp) div.style.opacity = '0.7';
         div.textContent = text;
         opsMessages.appendChild(div);
         opsMessages.scrollTop = opsMessages.scrollHeight;
+        if (!isTemp && text) {
+          opsHistory.push({ role: who === 'user' ? 'user' : 'assistant', text });
+          if (opsHistory.length > 8) opsHistory.shift();
+        }
+        return div;
       }
 
       function appendOpsRouteLinks(route) {
@@ -2677,12 +2694,16 @@
       }
 
       async function sendOpsPayload(extraPayload, userLabel) {
+        if (opsBusy) return;
+        opsBusy = true;
         if (userLabel) appendOpsMsg(userLabel, 'user');
+        const loadingEl = appendOpsMsg('Procesando...', 'bot', true);
         const depInput = document.getElementById('route-departure-time');
         try {
           const cmdPayload = {
             date: state.date,
             departure_time: depInput ? depInput.value.trim() : '',
+            history: opsHistory.slice(-6),
             ...extraPayload,
           };
           if (state.gpsOrigin) {
@@ -2694,6 +2715,7 @@
             method: 'POST',
             body: JSON.stringify(cmdPayload),
           });
+          loadingEl.remove();
           if (!userLabel && res.transcript) {
             appendOpsMsg(res.transcript, 'user');
           }
@@ -2709,7 +2731,10 @@
             await loadHistory();
           }
         } catch (err) {
+          loadingEl.remove();
           appendOpsMsg('Error: ' + err.message, 'bot');
+        } finally {
+          opsBusy = false;
         }
       }
 
@@ -2817,10 +2842,12 @@
         opsRecog.continuous = false;
         let opsListening = false;
         let opsFinalTranscript = '';
+        let opsLatestTranscript = '';
 
         opsRecog.onstart = () => {
           opsListening = true;
           opsFinalTranscript = '';
+          opsLatestTranscript = '';
           opsMic.classList.add('btn-mic-active');
           if (opsMicLabel) opsMicLabel.textContent = 'Escuchando... tocar para parar';
           setOpsVoiceLive('Escuchando... hablá ahora.');
@@ -2833,7 +2860,10 @@
             else interim += chunk;
           }
           const preview = (opsFinalTranscript + ' ' + interim).trim();
-          if (preview) setOpsVoiceLive('Escuché: "' + preview + '"');
+          if (preview) {
+            opsLatestTranscript = preview;
+            setOpsVoiceLive('Escuché: "' + preview + '"');
+          }
         };
         opsRecog.onerror = (ev) => {
           opsListening = false;
@@ -2850,9 +2880,10 @@
           opsMic.classList.remove('btn-mic-active');
           if (opsMicLabel) opsMicLabel.textContent = 'Tocar para hablar';
           setOpsVoiceLive('');
-          if (wasListening && opsFinalTranscript.trim()) {
-            const toSend = opsFinalTranscript.trim();
-            opsFinalTranscript = '';
+          const toSend = (opsFinalTranscript || opsLatestTranscript).trim();
+          opsFinalTranscript = '';
+          opsLatestTranscript = '';
+          if (wasListening && toSend) {
             sendOpsCommand(toSend);
           }
         };
