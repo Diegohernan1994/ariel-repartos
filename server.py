@@ -18,6 +18,7 @@ from db import (
     init_db,
     list_deliveries,
     list_deliveries_history,
+    now_cordoba,
     today_cordoba,
     update_delivery,
     update_settings,
@@ -89,11 +90,17 @@ class RepartosHandler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
 
         if path == "/health/ready":
-            self._send_json({"ok": True, "service": "ariel-repartos", "today": today_cordoba()})
+            now = now_cordoba()
+            self._send_json({
+                "ok": True, "service": "ariel-repartos", "today": now.date().isoformat(),
+                "server_now": now.isoformat(timespec="milliseconds"),
+            })
             return
 
         if path == "/api/deliveries":
-            date_str = (qs.get("date") or [today_cordoba()])[0]
+            now = now_cordoba()
+            date_str = (qs.get("date") or [now.date().isoformat()])[0]
+            departure_time = (qs.get("departure_time") or [""])[0]
             items = list_deliveries(date_str)
             pending_count = sum(1 for d in items if d["status"] in ("pendiente", "en_camino"))
             delivered_count = sum(1 for d in items if d["status"] == "entregado")
@@ -104,9 +111,13 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 if d["status"] in ("pendiente", "en_camino") and d.get("payment_status") != "pagado"
             )
             settings = get_settings()
-            preview = build_optimized_route(items, settings, persist_order=False, use_live_osrm=False)
+            preview = build_optimized_route(
+                items, settings, persist_order=False, use_live_osrm=False,
+                now=now, departure_time=departure_time,
+            )
             route_summary = {
                 "has_route": preview["total_stops"] > 0,
+                "late_count": preview["late_count"],
                 "origin_address": preview["origin"]["address"],
                 "shift_count": preview["shift_count"],
                 "suggested_departure": preview["suggested_departure"],
@@ -120,9 +131,11 @@ class RepartosHandler(BaseHTTPRequestHandler):
                     {
                         "label": leg["label"],
                         "departure_time": leg["departure_time"],
+                        "departure_window_label": leg["departure_window_label"],
                         "departure_window_from": leg.get("departure_window_from", leg["departure_time"]),
                         "departure_window_to": leg.get("departure_window_to", leg["departure_time"]),
                         "return_time": leg["return_time"],
+                        "return_day_offset": leg["return_day_offset"],
                         "duration_label": leg["duration_label"],
                     }
                     for i, leg in enumerate(preview["legs"])
@@ -132,6 +145,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
             self._send_json(
                 {
                     "date": date_str,
+                    "server_now": now.isoformat(timespec="milliseconds"),
                     "deliveries": items,
                     "summary": {
                         "total": len(items),

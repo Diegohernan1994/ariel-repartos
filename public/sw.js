@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ariel-repartos-v3';
+const CACHE_NAME = 'ariel-repartos-v4';
 const SHELL_ASSETS = [
   '/',
   '/manifest.webmanifest',

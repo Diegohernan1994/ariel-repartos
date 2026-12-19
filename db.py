@@ -21,12 +21,16 @@ DEFAULT_SETTINGS = {
 }
 
 
+def now_cordoba() -> datetime:
+    return datetime.now(TZ)
+
+
 def today_cordoba() -> str:
-    return datetime.now(TZ).strftime("%Y-%m-%d")
+    return now_cordoba().date().isoformat()
 
 
 def now_iso() -> str:
-    return datetime.now(TZ).isoformat(timespec="seconds")
+    return now_cordoba().isoformat(timespec="seconds")
 
 
 def get_data_dir() -> str:

@@ -3,8 +3,9 @@ import math
 import re
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
-from db import get_cached_geocode, save_cached_geocode, update_delivery
+from db import get_cached_geocode, now_cordoba, save_cached_geocode, update_delivery
 
 # Bounding box Córdoba Capital y Gran Córdoba
 CORDOBA_BOUNDS = {
@@ -402,6 +403,7 @@ def _compute_departure_window(
     stops: list[dict],
     leg_durations: list[int],
     chosen_dep_min: int,
+    not_before: int = 0,
 ) -> tuple[int, int]:
     """Compute [earliest_ok, latest_ok] departure time window for a shift so all stops stay within their time windows."""
     if not stops:
@@ -421,10 +423,9 @@ def _compute_departure_window(
     # Franja cómoda: desde 15 min antes de la salida óptima (sin salir antes que abra parada 1)
     # hasta la hora más tardía segura (redondeado a 5 min)
     win_from = max(6 * 60, earliest_for_stop0, chosen_dep_min - 15)
-    win_to = max(chosen_dep_min, int((latest_feasible - 5) // 5) * 5)
-    win_from = int(win_from // 5) * 5
-    if win_to <= win_from:
-        win_to = win_from + 10
+    win_from = max(not_before, int(win_from // 5) * 5)
+    # Si ya no queda margen, dar una hora concreta sin inventar diez minutos extra.
+    win_to = max(win_from, int((latest_feasible - 5) // 5) * 5)
     # Evitar franjas absurdamente anchas (> 60 min): acotar a máx 60 min desde win_from
     if win_to - win_from > 60:
         win_to = win_from + 60
@@ -474,6 +475,7 @@ def _split_into_real_shifts(
     origin_lng: float,
     ordered: list[dict],
     force_single_shift: bool = False,
+    not_before: int = 0,
 ) -> list[list[dict]]:
     """Split ordered stops into separate real shifts (e.g. Mañana / Tarde / Noche) whenever there is a >45m forced idle gap."""
     if not ordered:
@@ -495,7 +497,7 @@ def _split_into_real_shifts(
             plat, plng = st["lat"], st["lng"]
 
         dep = _compute_optimal_departure(origin_lat, origin_lng, candidate, leg_durs)
-        clock = dep
+        clock = max(not_before, dep)
         max_wait = 0
         for i, st in enumerate(candidate):
             wf, _ = _stop_window(st)
@@ -524,6 +526,7 @@ def build_optimized_route(
     use_live_osrm: bool = True,
     origin_override: dict | None = None,
     mobile_maps: bool = False,
+    now: datetime | None = None,
 ) -> dict:
     base_lat = float(settings.get("origin_lat") or -31.4626313)
     base_lng = float(settings.get("origin_lng") or -64.1537029)
@@ -548,6 +551,11 @@ def build_optimized_route(
 
     ordered = _order_stops_time_aware(start_lat, start_lng, located)
     manual_dep_min = _parse_hhmm_to_min(departure_time)
+    # Las consultas de la agenda siempre corresponden a una única fecha.
+    now = now or now_cordoba()
+    is_today = bool(ordered) and ordered[0].get("delivery_date") == now.date().isoformat()
+    current_minute = now.hour * 60 + now.minute if is_today else 0
+    not_before = current_minute
 
     # Split into real shifts when there's a big forced idle gap (unless user manually forced a single departure)
     shifts_raw = _split_into_real_shifts(
@@ -555,6 +563,7 @@ def build_optimized_route(
         start_lng,
         ordered,
         force_single_shift=(manual_dep_min is not None),
+        not_before=not_before,
     )
 
     enriched_stops: list[dict] = []
@@ -600,9 +609,21 @@ def build_optimized_route(
             stop_drive_mins,
             manual_dep_min=manual_dep_min if shift_idx == 1 else None,
         )
-        dep_win_from, dep_win_to = _compute_departure_window(shift_stops, stop_drive_mins, shift_dep_min)
+        shift_dep_min = max(shift_dep_min, not_before)
+        if manual_dep_min is not None:
+            dep_win_from = dep_win_to = shift_dep_min
+        else:
+            dep_win_from, dep_win_to = _compute_departure_window(
+                shift_stops, stop_drive_mins, shift_dep_min, not_before=not_before
+            )
         dep_win_from_str = _min_to_hhmm(dep_win_from)
         dep_win_to_str = _min_to_hhmm(dep_win_to)
+        if is_today and shift_dep_min == current_minute and dep_win_from == current_minute:
+            departure_label = f"Salir ahora · {dep_win_from_str} hs"
+        elif dep_win_from == dep_win_to:
+            departure_label = f"Salir a las {dep_win_from_str} hs"
+        else:
+            departure_label = f"Salir entre {dep_win_from_str} y {dep_win_to_str} hs"
 
         cur_clock = shift_dep_min
         shift_km = 0.0
@@ -619,6 +640,8 @@ def build_optimized_route(
             arrival_min = cur_clock + drive_min
             win_from = _parse_hhmm_to_min(stop.get("time_from") or "")
             win_to = _parse_hhmm_to_min(stop.get("time_to") or "")
+            if win_from is None and win_to is None and stop.get("time_slot") in ("manana", "siesta", "tarde", "noche"):
+                win_from, win_to = _stop_window(stop)
             wait_min = 0
             eta_status = "en_horario"
 
@@ -644,6 +667,7 @@ def build_optimized_route(
             enriched["leg_km"] = leg_km
             enriched["drive_minutes"] = drive_min
             enriched["eta_time"] = _min_to_hhmm(effective_arrival)
+            enriched["eta_day_offset"] = effective_arrival // 1440
             enriched["raw_arrival_time"] = _min_to_hhmm(arrival_min)
             enriched["wait_minutes"] = wait_min
             enriched["eta_status"] = eta_status
@@ -660,6 +684,8 @@ def build_optimized_route(
         return_km, return_min = shift_leg_pairs[-1]
         shift_km_with_return = round(shift_km + return_km, 1)
         shift_return_min = cur_clock + return_min
+        # La siguiente salida necesita que el repartidor haya vuelto a la base.
+        not_before = shift_return_min
         shift_active_min = shift_drive_total + return_min + len(shift_enriched) * DWELL_MINUTES + shift_wait_total
 
         total_km_all += shift_km_with_return
@@ -688,9 +714,10 @@ def build_optimized_route(
                     "departure_time": _min_to_hhmm(shift_dep_min) if i == 0 else chunk[0]["eta_time"],
                     "departure_window_from": dep_win_from_str if i == 0 else chunk[0]["eta_time"],
                     "departure_window_to": dep_win_to_str if i == 0 else chunk[0]["eta_time"],
-                    "departure_window_label": f"Salir entre {dep_win_from_str} y {dep_win_to_str} hs" if i == 0 else f"Continuar aprox. {chunk[0]['eta_time']} hs",
+                    "departure_window_label": departure_label if i == 0 else f"Continuar aprox. {chunk[0]['eta_time']} hs",
                     "last_delivery_time": chunk[-1]["eta_time"],
                     "return_time": _min_to_hhmm(shift_return_min),
+                    "return_day_offset": shift_return_min // 1440,
                     "return_km": return_km if is_last_chunk else 0.0,
                     "return_drive_minutes": return_min if is_last_chunk else 0,
                     "includes_return_to_base": is_last_chunk,
@@ -733,6 +760,7 @@ def build_optimized_route(
         "return_km": last_return_km,
         "return_drive_minutes": last_return_min,
         "total_stops": len(enriched_stops),
+        "late_count": sum(s["eta_status"] == "tarde" for s in enriched_stops),
         "approx_count": len(approx_stops),
         "approx_stops": approx_stops,
         "unlocated_count": len(unlocated),

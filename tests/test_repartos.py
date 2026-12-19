@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from datetime import datetime
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
@@ -225,16 +226,69 @@ class TestArielRepartos(unittest.TestCase):
                 }
             ),
         ]
-        route = build_optimized_route(stops, settings, persist_order=False)
+        morning = datetime(2026, 12, 19, 7, 0, tzinfo=db.TZ)
+        route = build_optimized_route(stops, settings, persist_order=False, now=morning, use_live_osrm=False)
         self.assertTrue(route["suggested_departure"].startswith("08:"))
         self.assertEqual(route["ordered_stops"][0]["eta_time"], "09:00")
         self.assertEqual(route["ordered_stops"][1]["eta_time"], "13:00")
         self.assertEqual(route["approx_count"], 1)
         self.assertTrue(route["ordered_stops"][1]["is_approx"])
 
-        route_manual = build_optimized_route(stops, settings, persist_order=False, departure_time="10:00")
+        route_manual = build_optimized_route(
+            stops, settings, persist_order=False, departure_time="10:00", now=morning, use_live_osrm=False,
+        )
         self.assertEqual(route_manual["suggested_departure"], "10:00")
         self.assertTrue(route_manual["ordered_stops"][0]["eta_time"] > "10:00")
+
+    def test_today_advances_with_cordoba_time_even_after_the_delivery_window(self):
+        item = db.create_delivery({
+            "delivery_date": "2026-12-19", "address_raw": "Bedoya 650",
+            "lat": -31.396, "lng": -64.179, "time_from": "10:00", "time_to": "11:00",
+        })
+        settings = db.get_settings()
+        def preview(hour, minute, manual=""):
+            now = datetime(2026, 12, 19, hour, minute, 33, tzinfo=db.TZ)
+            return build_optimized_route(
+                [item], settings, now=now, departure_time=manual, persist_order=False, use_live_osrm=False,
+            )
+        route = preview(14, 47)
+        self.assertEqual(route["suggested_departure"], "14:47")
+        self.assertEqual(route["legs"][0]["departure_window_from"], "14:47")
+        self.assertEqual(route["legs"][0]["departure_window_to"], "14:47")
+        self.assertIn("Salir ahora", route["legs"][0]["departure_window_label"])
+        self.assertEqual(route["late_count"], 1)
+        later = preview(14, 48)
+        self.assertGreater(later["estimated_end_time"], route["estimated_end_time"])
+        self.assertGreater(later["estimated_return_time"], route["estimated_return_time"])
+        self.assertEqual(preview(15, 12, "08:00")["suggested_departure"], "15:12")
+        self.assertEqual(preview(15, 12, "17:40")["suggested_departure"], "17:40")
+        night = preview(23, 59)
+        self.assertEqual(night["ordered_stops"][0]["eta_day_offset"], 1)
+        self.assertEqual(night["legs"][0]["return_day_offset"], 1)
+        self.assertEqual(db.get_delivery(item["id"]), item)
+
+    def test_current_time_only_constrains_today_and_shifts_do_not_overlap(self):
+        now = datetime(2026, 12, 19, 14, 47, tzinfo=db.TZ)
+        settings = db.get_settings()
+        stops = [
+            {"status": "pendiente", "lat": -31.39, "lng": -64.18, "time_slot": "manana"},
+            {"status": "pendiente", "lat": -31.40, "lng": -64.19, "time_from": "15:00", "time_to": "16:00"},
+            {"status": "pendiente", "lat": -31.42, "lng": -64.20, "time_from": "19:00", "time_to": "20:00"},
+        ]
+        def preview(day):
+            return build_optimized_route(
+                [dict(stop, delivery_date=day, address_raw=f"Bedoya {650+i}") for i, stop in enumerate(stops)], settings,
+                persist_order=False, use_live_osrm=False, now=now,
+            )
+        route = preview("2026-12-19")
+        self.assertEqual(route["suggested_departure"], "14:47")
+        self.assertEqual(route["ordered_stops"][0]["eta_status"], "tarde")
+        self.assertEqual(route["shift_count"], 2)
+        self.assertGreaterEqual(route["legs"][1]["departure_window_from"], route["legs"][0]["return_time"])
+        for day in ("2026-12-18", "2026-12-20"):
+            other = preview(day)
+            self.assertLess(other["suggested_departure"], "09:00")
+            self.assertEqual(other["shift_count"], 3)
 
     def test_assistant_command_cancel_and_deliver_rebuilds_route(self):
         settings = db.get_settings()

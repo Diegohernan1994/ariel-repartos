@@ -122,6 +122,16 @@
       letter-spacing: -0.01em;
       white-space: nowrap;
     }
+    .local-time {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0;
+    }
+    .schedule-warning { margin-top: 4px; font-size: 12px; color: #984500; font-weight: 600; }
+    #stat-schedule, #stat-schedule-sub { font-variant-numeric: tabular-nums; }
+    #stat-schedule-sub { white-space: pre-line; }
     .topbar-right {
       display: flex;
       align-items: center;
@@ -781,7 +791,9 @@
   </div>
 
   <header class="topbar">
-    <div class="brand-title">Ariel Repartos</div>
+    <div class="brand-title">Ariel Repartos
+      <span class="local-time">Córdoba · <time id="cordoba-time" aria-label="Hora de Córdoba">--:--:--</time></span>
+    </div>
     <div class="topbar-right">
       <div class="top-search">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -885,8 +897,9 @@
                 <path d="M3 3v18h18" />
                 <path d="M7 14l4-4 4 3 5-6" />
               </svg>
-              Resumen de Hoy
+              <span id="summary-day">Resumen de hoy</span>
             </div>
+            <div id="sync-error" class="status-line err hidden" role="status">No se pudo actualizar el resumen. Reintentando automáticamente.</div>
 
             <div class="crm-card">
               <div class="crm-person">
@@ -903,7 +916,7 @@
                 <span class="avatar-circle avatar-teal">$</span>
                 <div>
                   <div class="crm-title" id="stat-collect">$0</div>
-                  <div class="crm-sub">Total pendiente a cobrar hoy (ARS)</div>
+                  <div class="crm-sub">Total pendiente a cobrar (ARS)</div>
                 </div>
               </div>
             </div>
@@ -919,6 +932,7 @@
                 <div>
                   <div class="crm-title" id="stat-schedule">--:-- a --:--</div>
                   <div class="crm-sub" id="stat-schedule-sub">Salida y regreso estimado al punto de partida</div>
+                  <div class="schedule-warning hidden" id="stat-late"></div>
                 </div>
               </div>
             </div>
@@ -1304,7 +1318,9 @@
     (function () {
       const state = {
         todayDate: '',
+        followToday: true,
         date: '',
+        loadedDate: '',
         searchQuery: '',
         deliveries: [],
         settings: {},
@@ -1315,6 +1331,7 @@
       };
 
       const datePicker = document.getElementById('date-picker');
+      const departureInput = document.getElementById('route-departure-time');
       const voiceText = document.getElementById('voice-text');
       const voiceStatus = document.getElementById('voice-status');
       const pendingListEl = document.getElementById('col-pending-list');
@@ -1419,46 +1436,55 @@
         }[slot] || 'Sin horario fijo';
       }
 
+      function returnLabel(shift) {
+        return shift.return_time + ' hs' + (shift.return_day_offset ? ' (+1 día)' : '');
+      }
+
       function renderScheduleSummary(rs) {
         const titleEl = document.getElementById('stat-schedule');
         const subEl = document.getElementById('stat-schedule-sub');
-        if (!titleEl || !subEl) return;
-        if (!rs || !rs.has_route) {
-          titleEl.textContent = '--:-- a --:--';
-          subEl.textContent = 'Salida y regreso estimado al punto de partida';
+        const lateEl = document.getElementById('stat-late');
+        const late = rs?.late_count || 0;
+        lateEl.classList.toggle('hidden', !late);
+        lateEl.textContent = late === 1 ? '1 entrega fuera de horario' : `${late} entregas fuera de horario`;
+        const shifts = rs?.shifts || [];
+        if (!rs?.has_route || !shifts.length) {
+          titleEl.textContent = 'Sin salida prevista';
+          subEl.textContent = 'Se calcula con las entregas pendientes ubicadas en el mapa.';
           return;
         }
-        const shifts = Array.isArray(rs.shifts) ? rs.shifts : [];
-        if (shifts.length > 1) {
-          titleEl.textContent = `${shifts.length} salidas · ${rs.estimated_duration_label || ''} reales`;
-          subEl.textContent = shifts
-            .map((sh, i) => `S${i + 1}: salir ${sh.departure_window_from || sh.departure_time}–${sh.departure_window_to || sh.departure_time} (vuelta ${sh.return_time})`)
-            .join(' · ');
-        } else if (shifts.length === 1) {
-          const sh = shifts[0];
-          titleEl.textContent = `Salir ${sh.departure_window_from || rs.suggested_departure}–${sh.departure_window_to || rs.suggested_departure} hs`;
-          const shortOrigin = String(rs.origin_address || 'base').split(',')[0];
-          subEl.textContent = `Regreso aprox. ${rs.estimated_return_time} hs a ${shortOrigin} · Duración: ${rs.estimated_duration_label || ''}`;
-        } else {
-          titleEl.textContent = `Salida ${rs.suggested_departure} hs · Regreso ${rs.estimated_return_time} hs`;
-          const shortOrigin = String(rs.origin_address || 'base').split(',')[0];
-          subEl.textContent = `Duración real: ${rs.estimated_duration_label || ''} · Regreso a ${shortOrigin}`;
+        const [first] = shifts;
+        titleEl.textContent = first.departure_window_label || `Salir a las ${first.departure_time} hs`;
+        const lines = [`Regreso estimado a las ${returnLabel(first)}`];
+        for (const [i, shift] of shifts.entries()) {
+          if (i === 0) continue;
+          lines.push(`Salida ${i + 1} · ${shift.departure_window_label} · Vuelta ${returnLabel(shift)}`);
         }
+        lines.push(`Duración estimada${shifts.length > 1 ? ' total' : ''} de ${rs.estimated_duration_label}`);
+        subEl.textContent = lines.join('\n');
       }
 
+      let deliveriesRequest = 0;
       async function loadDeliveries() {
-        const date = state.date;
-        const data = await api('/api/deliveries?date=' + encodeURIComponent(date));
-        if (date !== state.date) return;
-        state.deliveries = data.deliveries || [];
+        const request = ++deliveriesRequest;
+        const params = new URLSearchParams({ date: state.date });
+        if (departureInput.value) params.set('departure_time', departureInput.value);
+        const data = await api('/api/deliveries?' + params);
+        if (request !== deliveriesRequest || data.date !== state.date) return;
+        syncClock(data.server_now);
+        document.getElementById('sync-error').classList.add('hidden');
         document.getElementById('stat-total').textContent = data.summary.total;
         document.getElementById('stat-pending').textContent = data.summary.pending;
         document.getElementById('stat-delivered').textContent = data.summary.delivered;
-        const statCancelled = document.getElementById('stat-cancelled');
-        if (statCancelled) statCancelled.textContent = data.summary.cancelled || 0;
+        document.getElementById('stat-cancelled').textContent = data.summary.cancelled || 0;
         document.getElementById('stat-collect').textContent = fmtARS(data.summary.to_collect_ars);
         renderScheduleSummary(data.route_summary);
-        renderDeliveries();
+        // Evitar reemplazar botones o perder el foco en cada cambio de minuto.
+        if (state.loadedDate !== data.date || JSON.stringify(state.deliveries) !== JSON.stringify(data.deliveries)) {
+          state.loadedDate = data.date;
+          state.deliveries = data.deliveries || [];
+          renderDeliveries();
+        }
       }
 
       function renderDeliveries() {
@@ -1545,7 +1571,7 @@
         }
 
         if (!delivered.length) {
-          doneListEl.innerHTML = '<div class="crm-card"><div class="crm-sub">Todavía no marcaste entregas como completadas hoy.</div></div>';
+          doneListEl.innerHTML = '<div class="crm-card"><div class="crm-sub">No hay entregas completadas en esta fecha.</div></div>';
         } else {
           doneListEl.innerHTML = delivered.map((d, idx) => {
             const avClass = idx % 3 === 0 ? '' : (idx % 3 === 1 ? 'avatar-teal' : 'avatar-indigo');
@@ -2034,6 +2060,7 @@
           has_route: route.total_stops > 0,
           origin_address: route.origin.address,
           shift_count: route.shift_count,
+          late_count: route.late_count,
           suggested_departure: route.suggested_departure,
           estimated_return_time: route.estimated_return_time,
           estimated_duration_label: route.estimated_duration_label,
@@ -2073,7 +2100,7 @@
                   <div class="pill-row" style="margin-top:4px; margin-bottom:4px;">
                     <span class="pill pill-blue">${esc(leg.departure_window_label || ('Salir ' + leg.departure_time + ' hs'))}</span>
                     <span class="pill pill-green">Última entrega aprox: ${esc(leg.last_delivery_time || leg.eta_end)} hs</span>
-                    ${leg.includes_return_to_base ? `<span class="pill">Fin en ${esc(baseShort)} a las ${esc(leg.return_time)} hs</span>` : ''}
+                    ${leg.includes_return_to_base ? `<span class="pill">Fin en ${esc(baseShort)} a las ${esc(returnLabel(leg))}</span>` : ''}
                   </div>
                   <div class="crm-sub">
                     ${leg.stop_count} parada(s) ${leg.includes_return_to_base ? 'y regreso a ' + esc(baseShort) : '· Continúa en el próximo tramo'}
@@ -2104,11 +2131,12 @@
         const stopCardsHtml = [];
         route.ordered_stops.forEach((s, idx) => {
           const shiftColor = shiftColors[((s.shift_number || 1) - 1) % shiftColors.length];
+          const eta = esc(s.eta_time) + ' hs' + (s.eta_day_offset ? ' (+1 día)' : '');
           const etaBadge = s.eta_status === 'tarde'
-            ? `<span class="pill pill-red">Entrega aprox: ${esc(s.eta_time)} hs (fuera de franja)</span>`
+            ? `<span class="pill pill-red">Entrega aprox. ${eta} (fuera de franja)</span>`
             : (s.eta_status === 'espera'
-              ? `<span class="pill pill-blue">Entrega aprox: ${esc(s.eta_time)} hs (espera ${s.wait_minutes} min)</span>`
-              : `<span class="pill pill-green">Entrega aprox: ${esc(s.eta_time)} hs</span>`);
+              ? `<span class="pill pill-blue">Entrega aprox. ${eta} (espera ${s.wait_minutes} min)</span>`
+              : `<span class="pill pill-green">Entrega aprox. ${eta}</span>`);
           const stopWa = buildWhatsAppUrl(
             s.customer_phone,
             `Hola ${s.customer_name || ''}, soy del reparto. Llego aprox. a las ${s.eta_time} hs a ${s.address_raw} con tu pedido.`
@@ -2148,7 +2176,7 @@
                       <div class="crm-title">Regreso a ${esc(baseShort)} ${route.shift_count > 1 ? `(Fin Salida ${s.shift_number})` : '(Fin del recorrido)'}</div>
                       <div class="crm-sub">+${shiftLeg.return_km || 0} km de vuelta (~${shiftLeg.return_drive_minutes || 0} min) · Última entrega ${esc(shiftLeg.last_delivery_time)} hs</div>
                       <div class="pill-row">
-                        <span class="pill">Llegada aprox. a ${esc(baseShort)}: ${esc(shiftLeg.return_time)} hs</span>
+                        <span class="pill">Llegada aprox. a ${esc(baseShort)} a las ${esc(returnLabel(shiftLeg))}</span>
                       </div>
                     </div>
                   </div>
@@ -2609,26 +2637,101 @@
         }
       });
 
-      // === INICIO ===
-      async function boot() {
-        const health = await api('/health/ready');
-        state.todayDate = health.today;
-        state.date = health.today;
-        datePicker.value = state.date;
-        function selectDate(value) {
-          const next = value || health.today;
-          if (state.date !== next) {
-            opsHistory.length = 0;
-            opsMessages.replaceChildren(opsMessages.firstElementChild);
-            resetRouteView('Armá el recorrido para la fecha seleccionada.');
+      // Hora oficial de Córdoba. El reloj avanza sin hacer una petición por segundo.
+      const cordobaClock = new Intl.DateTimeFormat('es-AR', {
+        timeZone: 'America/Argentina/Cordoba', hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      });
+      let clockOffset = 0;
+      let lastMinute = '';
+      let resumeTimer;
+
+      function syncClock(serverNow) {
+        const stamp = Date.parse(serverNow);
+        if (!Number.isFinite(stamp)) return;
+        clockOffset = stamp - Date.now();
+        document.getElementById('cordoba-time').textContent = serverNow.slice(11, 19);
+      }
+
+      function selectDate(next, followToday) {
+        if (state.date !== next) {
+          opsHistory.length = 0;
+          opsMessages.replaceChildren(opsMessages.firstElementChild);
+          state.deliveries = [];
+          state.loadedDate = '';
+          renderDeliveries();
+          for (const id of ['stat-total', 'stat-pending', 'stat-delivered', 'stat-cancelled', 'stat-collect', 'stat-schedule']) {
+            document.getElementById(id).textContent = '…';
           }
+          document.getElementById('stat-schedule-sub').textContent = 'Actualizando horarios…';
+          document.getElementById('stat-late').classList.add('hidden');
+          departureInput.value = '';
+          state.gpsOrigin = null;
+          syncGpsBanner();
+          resetRouteView('Armá el recorrido para la fecha seleccionada.');
           state.date = next;
-          datePicker.value = state.date;
-          return loadDeliveries();
         }
-        datePicker.addEventListener('change', () => selectDate(datePicker.value));
-        document.getElementById('btn-today').addEventListener('click', () => selectDate(health.today));
-        await Promise.all([loadSettings(), loadDeliveries()]);
+        state.followToday = followToday;
+        datePicker.value = next;
+        document.getElementById('summary-day').textContent = next === state.todayDate
+          ? 'Resumen de hoy' : 'Resumen del ' + next.split('-').reverse().join('/');
+        return refreshDashboard();
+      }
+
+      async function refreshDashboard() {
+        try {
+          await loadDeliveries();
+        } catch {
+          document.getElementById('sync-error').classList.remove('hidden');
+        }
+      }
+
+      function tickClock(force = false) {
+        if (document.hidden) return;
+        const values = {};
+        for (const { type, value } of cordobaClock.formatToParts(Date.now() + clockOffset)) {
+          if (type !== 'literal') values[type] = value;
+        }
+        const today = `${values.year}-${values.month}-${values.day}`;
+        const time = `${values.hour}:${values.minute}:${values.second}`;
+        document.getElementById('cordoba-time').textContent = time;
+        state.todayDate = today;
+        const minute = today + time.slice(0, 5);
+        const changed = minute !== lastMinute;
+        lastMinute = minute;
+        // Al cruzar medianoche, no cambiar el día de una edición o limpieza en curso.
+        const canSwitch = editModal.classList.contains('hidden') && cleanupModal.classList.contains('hidden') && !opsBusy;
+        if (state.followToday && state.date !== today && canSwitch) return selectDate(today, true);
+        if (state.date && (force || changed)) return refreshDashboard();
+      }
+
+      function resumeDashboard() {
+        clearTimeout(resumeTimer);
+        if (!document.hidden) resumeTimer = setTimeout(() => tickClock(true), 100);
+      }
+
+      async function boot() {
+        try {
+          const health = await api('/health/ready');
+          syncClock(health.server_now);
+        } catch {
+          // Con la app en caché, mostrar la hora de Córdoba y reintentar al volver la red.
+        }
+        datePicker.addEventListener('change', () => {
+          const next = datePicker.value || state.todayDate;
+          selectDate(next, next === state.todayDate);
+        });
+        document.getElementById('btn-today').addEventListener('click', () => selectDate(state.todayDate, true));
+        departureInput.addEventListener('change', refreshDashboard);
+        document.addEventListener('visibilitychange', resumeDashboard);
+        window.addEventListener('pageshow', resumeDashboard);
+        window.addEventListener('focus', resumeDashboard);
+        window.addEventListener('online', resumeDashboard);
+        setInterval(tickClock, 1000);
+        await Promise.all([tickClock(true), loadSettings().catch(() => {
+          window.addEventListener('online', loadSettings, { once: true });
+        })]);
       }
 
       // Una descarga de Android y la instalación web de Chrome son operaciones distintas.
