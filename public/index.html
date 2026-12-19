@@ -279,9 +279,10 @@
         padding: 8px 12px;
         border-radius: 8px;
       }
-      .main-area { padding: 16px; }
+      .main-area { padding: 16px 16px 84px; }
       .dash-grid { grid-template-columns: 1fr; }
       .top-search { display: none; }
+      .hide-mobile { display: none !important; }
     }
 
     .col-header {
@@ -740,13 +741,14 @@
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" id="btn-open-manual" class="btn btn-outline">Nueva entrega</button>
             <button type="button" id="btn-open-cleanup" class="btn btn-outline">Limpiar / Archivar</button>
-            <button type="button" id="btn-quick-optimize" class="btn btn-primary">Armar recorrido</button>
+            <button type="button" id="btn-quick-optimize" class="btn btn-primary hide-mobile">Armar recorrido</button>
           </div>
         </div>
 
         <div class="dash-grid">
-          <!-- COLUMNA 1: DICTADO POR VOZ + RESUMEN DEL DÍA -->
+          <!-- COLUMNA 1: DICTADO POR VOZ (solo desktop) + RESUMEN DEL DÍA -->
           <div>
+            <div id="desktop-voice-block" class="hide-mobile">
             <div class="col-header">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                 <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -775,8 +777,9 @@
               </div>
               <div id="voice-status" class="status-line hidden"></div>
             </div>
+            </div>
 
-            <div class="col-header" style="margin-top:16px;">
+            <div class="col-header" style="margin-top:4px;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                 <path d="M3 3v18h18" />
                 <path d="M7 14l4-4 4 3 5-6" />
@@ -822,7 +825,7 @@
 
           <!-- COLUMNA 2: ENTREGAS PENDIENTES (ESTILO UPCOMING REMINDERS) -->
           <div>
-            <div class="col-header" style="justify-content:space-between;">
+            <div class="col-header" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
               <div style="display:flex; align-items:center; gap:8px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                   <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -831,9 +834,15 @@
                 Entregas Pendientes
                 <span class="col-count" id="col-pending-count">0</span>
               </div>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-clean-pending">Limpiar</button>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-optimize-list-top">Armar recorrido</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-clean-pending">Limpiar</button>
+              </div>
             </div>
             <div id="col-pending-list"></div>
+            <div style="margin-top:10px; display:flex; justify-content:stretch;">
+              <button type="button" class="btn btn-primary" id="btn-optimize-list-bottom" style="width:100%;">Armar recorrido</button>
+            </div>
           </div>
 
           <!-- COLUMNA 3: ENTREGADAS / PERFILES FB (ESTILO STAY IN TOUCH) -->
@@ -1107,39 +1116,42 @@
     </div>
   </div>
 
-  <!-- CHAT OPERATIVO FLOTANTE -->
-  <button type="button" id="ops-chat-fab" class="ops-fab" aria-label="Abrir chat de cambios en vivo">
+  <!-- CHAT OPERATIVO UNIFICADO (TODO EN UNO: CARGAR, MAPS, CANCELAR, REPROGRAMAR) -->
+  <button type="button" id="ops-chat-fab" class="ops-fab" aria-label="Abrir asistente de voz y chat">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-      <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 10a7 7 0 0014 0M12 17v4M8 21h8" />
     </svg>
-    Chat · Reprogramar
+    Asistente · Voz y Chat
   </button>
 
-  <div id="ops-chat-drawer" class="ops-drawer hidden" role="dialog" aria-label="Chat operativo de recorrido">
+  <div id="ops-chat-drawer" class="ops-drawer hidden" role="dialog" aria-label="Asistente Ariel Repartos">
     <div class="ops-head">
       <div>
-        <div class="ops-title">Asistente de Recorrido en Vivo</div>
-        <div class="ops-sub">Cancelá, reprogramá o agregá paradas y se actualiza todo</div>
+        <div class="ops-title">Asistente Ariel Repartos</div>
+        <div class="ops-sub">Agregá pedidos, pedí links de Maps, cancelá o reprogramá</div>
       </div>
       <button type="button" id="ops-chat-close" class="btn-top" style="padding:4px 9px;">Cerrar</button>
     </div>
     <div id="ops-messages" class="ops-messages">
-      <div class="ops-msg ops-msg-bot">Decime o escribime cualquier cambio en vivo y actualizo mapa, pedidos y horarios:
-- "Canceló Juan Pérez"
-- "Ya entregué la parada 1"
-- "Cambiá el horario de Bedoya 650 de 16 a 18"
-- "Pasá Federico Castro para mañana"
-- "Rearmá el recorrido"</div>
+      <div class="ops-msg ops-msg-bot">Hablame o escribime todo desde acá:
+- Agregar pedido: "Av. Colón 2450 de 14 a 16, cliente Juan, cobra 35 mil"
+- Pedir mapa: "Dame los links de Google Maps"
+- Cancelar: "Canceló Juan Pérez" o "Cancelá parada 2"
+- Reprogramar: "Cambiá Bedoya 650 de 16 a 18"
+- Entregar: "Ya entregué la parada 1"</div>
     </div>
     <div class="ops-chips">
-      <button type="button" class="ops-chip" data-ops="Rearmá el recorrido">Rearmar recorrido</button>
-      <button type="button" class="ops-chip" data-ops="Canceló la parada ">Cancelar parada...</button>
-      <button type="button" class="ops-chip" data-ops="Ya entregué la parada ">Marcar entregada...</button>
+      <button type="button" class="ops-chip" data-ops="Dame los links de Google Maps">Links de Maps</button>
+      <button type="button" class="ops-chip" data-ops="Rearmá el recorrido">Rearmar ruta</button>
+      <button type="button" class="ops-chip" data-ops="Canceló la parada ">Cancelar...</button>
+      <button type="button" class="ops-chip" data-ops="Ya entregué la parada ">Entregado...</button>
     </div>
     <form id="ops-form" class="ops-form">
-      <input type="text" id="ops-input" placeholder="Ej: Canceló Juan Pérez..." autocomplete="off" />
-      <button type="button" id="ops-mic" class="btn btn-outline btn-sm" title="Dictar cambio por voz" aria-label="Dictar cambio por voz">Voz</button>
-      <button type="submit" id="ops-send" class="btn btn-primary btn-sm">Enviar</button>
+      <input type="text" id="ops-input" placeholder="Dictá pedido, pegá chat o pedí cambios..." autocomplete="off" />
+      <button type="button" id="ops-mic" class="btn btn-primary btn-sm" title="Dictar por voz" aria-label="Dictar por voz">Voz</button>
+      <button type="button" id="ops-audio" class="btn btn-outline btn-sm" title="Grabar audio largo / Whisper" aria-label="Grabar audio">Audio</button>
+      <button type="submit" id="ops-send" class="btn btn-outline btn-sm">Enviar</button>
     </form>
   </div>
 
@@ -2100,7 +2112,9 @@
       });
 
       document.getElementById('btn-optimize-route').addEventListener('click', optimizeRoute);
-      document.getElementById('btn-quick-optimize').addEventListener('click', optimizeRoute);
+      document.getElementById('btn-quick-optimize')?.addEventListener('click', optimizeRoute);
+      document.getElementById('btn-optimize-list-top')?.addEventListener('click', optimizeRoute);
+      document.getElementById('btn-optimize-list-bottom')?.addEventListener('click', optimizeRoute);
 
       // === LIMPIAR / ARCHIVAR RECORRIDO Y PANELES ===
       const cleanupModal = document.getElementById('cleanup-modal');
@@ -2489,7 +2503,7 @@
         }
       });
 
-      // === CHAT OPERATIVO EN VIVO (CANCELAR / REPROGRAMAR / REARMAR RECORRIDO) ===
+      // === CHAT OPERATIVO UNIFICADO (CARGAR / MAPS / CANCELAR / REPROGRAMAR) ===
       const opsFab = document.getElementById('ops-chat-fab');
       const opsDrawer = document.getElementById('ops-chat-drawer');
       const opsClose = document.getElementById('ops-chat-close');
@@ -2497,6 +2511,7 @@
       const opsForm = document.getElementById('ops-form');
       const opsInput = document.getElementById('ops-input');
       const opsMic = document.getElementById('ops-mic');
+      const opsAudioBtn = document.getElementById('ops-audio');
 
       function appendOpsMsg(text, who = 'bot') {
         const div = document.createElement('div');
@@ -2506,16 +2521,37 @@
         opsMessages.scrollTop = opsMessages.scrollHeight;
       }
 
-      async function sendOpsCommand(text) {
-        const clean = (text || '').trim();
-        if (!clean) return;
-        appendOpsMsg(clean, 'user');
+      function appendOpsRouteLinks(route) {
+        if (!route || !Array.isArray(route.legs) || !route.legs.length) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'ops-msg ops-msg-bot';
+        wrap.style.width = '100%';
+        wrap.style.maxWidth = '100%';
+        wrap.innerHTML = route.legs.map((leg) => {
+          const firstStop = (leg.stops || [])[0];
+          return `
+            <div style="padding:6px 0; border-bottom:1px solid #e5e7eb;">
+              <div style="font-weight:700; font-size:12px;">${esc(leg.label)}</div>
+              <div style="font-size:11px; color:#6b7280; margin:2px 0 6px;">${esc(leg.departure_window_label || '')} · Fin ${esc(leg.return_time)} hs</div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                ${firstStop ? `<a href="${firstStop.maps_single_url}" target="_blank" rel="noopener" class="btn btn-accent btn-sm">Iniciar (#${firstStop.route_order})</a>` : ''}
+                <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Ver en Maps</a>
+              </div>
+            </div>
+          `;
+        }).join('');
+        opsMessages.appendChild(wrap);
+        opsMessages.scrollTop = opsMessages.scrollHeight;
+      }
+
+      async function sendOpsPayload(extraPayload, userLabel) {
+        if (userLabel) appendOpsMsg(userLabel, 'user');
         const depInput = document.getElementById('route-departure-time');
         try {
           const cmdPayload = {
             date: state.date,
-            text: clean,
             departure_time: depInput ? depInput.value.trim() : '',
+            ...extraPayload,
           };
           if (state.gpsOrigin) {
             cmdPayload.origin_lat = state.gpsOrigin.lat;
@@ -2526,9 +2562,15 @@
             method: 'POST',
             body: JSON.stringify(cmdPayload),
           });
+          if (!userLabel && res.transcript) {
+            appendOpsMsg(res.transcript, 'user');
+          }
           appendOpsMsg(res.reply || 'Listo, recorrido actualizado.', 'bot');
           if (res.route) {
             renderRouteFromData(res.route);
+            if (res.show_route_links) {
+              appendOpsRouteLinks(res.route);
+            }
           }
           await loadDeliveries();
           if (!document.getElementById('tab-history').classList.contains('hidden')) {
@@ -2537,6 +2579,12 @@
         } catch (err) {
           appendOpsMsg('Error: ' + err.message, 'bot');
         }
+      }
+
+      async function sendOpsCommand(text) {
+        const clean = (text || '').trim();
+        if (!clean) return;
+        await sendOpsPayload({ text: clean }, clean);
       }
 
       opsFab?.addEventListener('click', () => {
@@ -2598,6 +2646,43 @@
       } else if (opsMic) {
         opsMic.classList.add('hidden');
       }
+
+      let opsRecorder = null;
+      let opsRecording = false;
+      let opsChunks = [];
+      opsAudioBtn?.addEventListener('click', async () => {
+        if (opsRecording && opsRecorder) {
+          opsRecorder.stop();
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          opsChunks = [];
+          opsRecorder = new MediaRecorder(stream);
+          opsRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) opsChunks.push(ev.data); };
+          opsRecorder.onstop = () => {
+            opsRecording = false;
+            opsAudioBtn.classList.remove('btn-mic-active');
+            opsAudioBtn.textContent = 'Audio';
+            stream.getTracks().forEach((t) => t.stop());
+            const mime = opsRecorder.mimeType || 'audio/webm';
+            const blob = new Blob(opsChunks, { type: mime });
+            appendOpsMsg('Procesando audio...', 'bot');
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const b64 = String(reader.result || '').split(',')[1] || '';
+              if (b64) sendOpsPayload({ audio_base64: b64, audio_mime: mime }, '');
+            };
+            reader.readAsDataURL(blob);
+          };
+          opsRecording = true;
+          opsRecorder.start();
+          opsAudioBtn.classList.add('btn-mic-active');
+          opsAudioBtn.textContent = 'Parar';
+        } catch {
+          appendOpsMsg('No pude acceder al micrófono del dispositivo.', 'bot');
+        }
+      });
 
       boot();
     })();

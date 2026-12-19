@@ -90,9 +90,17 @@ def _heuristic_plan(text: str, deliveries: list[dict], date_str: str) -> list[di
         if actions:
             return actions
 
-    if any(w in low for w in ("rearm", "recalcul", "optimiz", "actualiz")):
+    if any(w in low for w in ("rearm", "recalcul", "optimiz", "actualiz", "enlace", "link", "maps", "mapa", "recorrido", "ruta")):
         actions.append({"type": "recalculate"})
         return actions
+
+    # Si dictó o pegó directamente una o varias direcciones (sin decir "agregá"), crearlas automáticamente
+    if re.search(r"\b(?:av\.?|avenida|bv\.?|boulevard|calle|ruta|pasaje)\s+[a-záéíóúñ]+|\b[a-záéíóúñ]{3,}\s+\d{2,5}\b", low):
+        parsed = parse_deliveries_heuristic(text, default_date=date_str)
+        for p in parsed:
+            actions.append({"type": "add", "delivery": p})
+        if actions:
+            return actions
 
     return actions
 
@@ -133,7 +141,10 @@ def _ai_plan(text: str, deliveries: list[dict], date_str: str, settings: dict) -
         '- {"type":"update_amount","delivery_id":123,"amount_ars":35000,"payment_status":"contra_entrega|transferencia|pagado"}\n'
         '- {"type":"add","delivery":{"delivery_date":"YYYY-MM-DD","address_raw":"","locality":"Córdoba","time_from":"","time_to":"","time_slot":"cualquiera","customer_name":"","customer_phone":"","facebook_profile":"","product_summary":"","amount_ars":0,"payment_status":"contra_entrega","notes":""}}\n'
         '- {"type":"recalculate"}\n'
-        "Usá siempre el id exacto de la lista. Si el usuario pide solo info sin modificar nada, devolvé actions vacío y explicá en reply_note."
+        "Reglas clave:\n"
+        "- Si el repartidor dicta o pega una o varias direcciones nuevas (o un chat completo de venta) aunque no diga la palabra 'agregá', devolvé acción(es) 'add'.\n"
+        "- Si pide los links/enlaces de Google Maps, el mapa o rearmar la ruta, devolvé 'recalculate'.\n"
+        "- Usá siempre el id exacto de la lista para modificar/cancelar/entregar. Si solo pregunta algo sin modificar, devolvé actions vacío y respondé en reply_note."
     )
     user_prompt = f"Entregas actuales:\n{json.dumps(compact, ensure_ascii=False)}\n\nMensaje del repartidor:\n{text}"
 
@@ -313,27 +324,32 @@ def execute_assistant_command(
 
     if actions_done:
         summary_lines.append(
-            f"Recorrido actualizado: {route['total_stops']} parada(s) pendiente(s) · "
-            f"Salida aprox. {route['suggested_departure']} hs · Regreso aprox. {route['estimated_return_time']} hs · "
-            f"~{route['total_km']} km."
+            f"Recorrido actualizado: {route['total_stops']} parada(s) pendiente(s) en {route.get('shift_count', 1)} salida(s) · "
+            f"Duración real: {route.get('estimated_duration_label', '')} · ~{route['total_km']} km."
         )
         reply = "\n".join(summary_lines)
     elif ai_note:
         reply = ai_note
     else:
         reply = (
-            "No encontré una acción clara para ese pedido. Probá escribir o dictar por ejemplo:\n"
-            "- 'Canceló Juan Pérez'\n"
-            "- 'Ya entregué la parada 1'\n"
-            "- 'Cambiá el horario de Bedoya 650 de 16 a 18'\n"
-            "- 'Rearmá el recorrido'"
+            "Podés decirme o escribirme lo que necesites:\n"
+            "- Agregar: 'Av. Colón 2450 de 14 a 16, cliente Juan, cobra 35 mil'\n"
+            "- Cancelar: 'Canceló Juan Pérez' o 'Cancelá parada 2'\n"
+            "- Entregar: 'Ya entregué la parada 1'\n"
+            "- Reprogramar: 'Cambiá Bedoya 650 de 16 a 18'\n"
+            "- Mapa: 'Dame los links de Google Maps' o 'Rearmá el recorrido'"
         )
+
+    wants_links = bool(actions_done) or any(
+        w in (text or "").lower() for w in ("map", "link", "enlace", "ruta", "recorrido", "salida")
+    )
 
     return {
         "ok": True,
         "engine": engine,
         "reply": reply,
         "actions_done": actions_done,
+        "show_route_links": wants_links and bool(route.get("legs")),
         "route": route,
     }
 
