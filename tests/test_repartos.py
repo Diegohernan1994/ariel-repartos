@@ -217,6 +217,64 @@ class TestArielRepartos(unittest.TestCase):
         self.assertEqual(route_manual["suggested_departure"], "10:00")
         self.assertTrue(route_manual["ordered_stops"][0]["eta_time"] > "10:00")
 
+    def test_assistant_command_cancel_and_deliver_rebuilds_route(self):
+        from assistant_service import execute_assistant_command
+
+        settings = db.get_settings()
+        d1 = db.create_delivery(
+            {
+                "delivery_date": "2026-12-19",
+                "customer_name": "Sofía Gómez",
+                "address_raw": "Av. Hipólito Yrigoyen 325",
+                "lat": -31.425,
+                "lng": -64.187,
+                "geocode_status": "ok",
+                "time_from": "09:00",
+                "time_to": "11:00",
+                "time_slot": "manana",
+                "route_order": 1,
+            }
+        )
+        d2 = db.create_delivery(
+            {
+                "delivery_date": "2026-12-19",
+                "customer_name": "Juan Pérez",
+                "address_raw": "Av. Colón 2450",
+                "lat": -31.404,
+                "lng": -64.212,
+                "geocode_status": "ok",
+                "time_from": "10:00",
+                "time_to": "12:00",
+                "time_slot": "manana",
+                "route_order": 2,
+            }
+        )
+        d3 = db.create_delivery(
+            {
+                "delivery_date": "2026-12-19",
+                "customer_name": "Lucas Sosa",
+                "address_raw": "Av. Rafael Núñez 4150",
+                "lat": -31.364,
+                "lng": -64.234,
+                "geocode_status": "ok",
+                "time_from": "16:00",
+                "time_to": "18:00",
+                "time_slot": "tarde",
+                "route_order": 3,
+            }
+        )
+
+        # Cancel Juan Pérez by name -> route shrinks from 3 to 2
+        res_cancel = execute_assistant_command("Canceló Juan Pérez", "2026-12-19", settings)
+        self.assertEqual(db.get_delivery(d2["id"])["status"], "cancelado")
+        self.assertEqual(res_cancel["route"]["total_stops"], 2)
+
+        # Deliver parada 1 (Sofía) -> route shrinks from 2 to 1 (only Lucas)
+        res_deliv = execute_assistant_command("Ya entregué la parada 1", "2026-12-19", settings)
+        self.assertEqual(db.get_delivery(d1["id"])["status"], "entregado")
+        self.assertEqual(res_deliv["route"]["total_stops"], 1)
+        self.assertEqual(res_deliv["route"]["ordered_stops"][0]["id"], d3["id"])
+
 
 if __name__ == "__main__":
     unittest.main()

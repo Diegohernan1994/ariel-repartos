@@ -6,6 +6,7 @@ import re
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from assistant_service import execute_assistant_command
 from db import (
     archive_deliveries_for_date,
     clear_route_order,
@@ -295,6 +296,37 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 departure_time=departure_time,
             )
             self._send_json({"date": date_str, "route": route})
+            return
+
+        if path == "/api/assistant/command":
+            settings = get_settings()
+            date_str = (body.get("date") or today_cordoba()).strip()
+            departure_time = (body.get("departure_time") or "").strip()
+            text = (body.get("text") or "").strip()
+            audio_b64 = (body.get("audio_base64") or "").strip()
+            audio_mime = (body.get("audio_mime") or "audio/webm").strip()
+            transcript = text
+
+            if audio_b64 and not text:
+                try:
+                    raw_audio = base64.b64decode(audio_b64)
+                    transcript, _ = transcribe_audio_bytes(raw_audio, audio_mime, settings)
+                except Exception as exc:
+                    self._send_json({"error": f"No pude transcribir el audio: {exc}"}, 400)
+                    return
+
+            if not transcript:
+                self._send_json({"error": "Escribí o dictá una instrucción para el recorrido."}, 400)
+                return
+
+            result = execute_assistant_command(
+                transcript,
+                date_str=date_str,
+                settings=settings,
+                departure_time=departure_time,
+            )
+            result["transcript"] = transcript
+            self._send_json(result)
             return
 
         if path == "/api/route/clear":

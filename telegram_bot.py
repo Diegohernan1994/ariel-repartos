@@ -5,6 +5,7 @@ import time
 import urllib.parse
 import urllib.request
 
+from assistant_service import execute_assistant_command, looks_like_route_command
 from db import create_delivery, get_settings, list_deliveries, today_cordoba
 from routing_service import build_optimized_route, geocode_address
 from voice_parser import parse_deliveries_from_text, transcribe_audio_bytes
@@ -141,6 +142,20 @@ def _handle_message(token: str, msg: dict) -> None:
             return
 
     if not text:
+        return
+
+    if looks_like_route_command(text):
+        res = execute_assistant_command(text, date_str=today_cordoba(), settings=settings)
+        route = res["route"]
+        lines = []
+        if source == "telegram_voz":
+            lines.append(f'Transcripto: "{text}"\n')
+        lines.append(res["reply"])
+        if res.get("actions_done") and route.get("legs"):
+            lines.append("")
+            for leg in route["legs"]:
+                lines.append(f"{leg['label']}:\n{leg['google_maps_url']}")
+        _tg_send(token, chat_id, "\n".join(lines))
         return
 
     parsed, engine = parse_deliveries_from_text(text, settings, default_date=today_cordoba())

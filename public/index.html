@@ -559,6 +559,116 @@
       margin-bottom: 12px;
     }
     .modal-head h3 { margin: 0; font-size: 16px; }
+
+    /* === CHAT OPERATIVO FLOTANTE (MODIFICAR Y REARMAR EN VIVO) === */
+    .ops-fab {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 70;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--blue);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 26px rgba(25, 118, 210, 0.35);
+      cursor: pointer;
+    }
+    .ops-fab:hover { background: var(--blue-dark); }
+    .ops-drawer {
+      position: fixed;
+      right: 18px;
+      bottom: 74px;
+      z-index: 75;
+      width: min(390px, calc(100vw - 24px));
+      max-height: min(74vh, 540px);
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ops-head {
+      background: var(--blue);
+      color: #ffffff;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ops-title { font-size: 13.5px; font-weight: 700; }
+    .ops-sub { font-size: 11px; color: rgba(255, 255, 255, 0.85); }
+    .ops-messages {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #f8fafc;
+      font-size: 12.6px;
+    }
+    .ops-msg {
+      padding: 8px 11px;
+      border-radius: 10px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      max-width: 90%;
+    }
+    .ops-msg-bot {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--ink);
+      align-self: flex-start;
+    }
+    .ops-msg-user {
+      background: var(--blue);
+      color: #ffffff;
+      align-self: flex-end;
+    }
+    .ops-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 6px 10px 0;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+    }
+    .ops-chip {
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      color: #374151;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ops-chip:hover { background: var(--blue-soft); border-color: #93c5fd; color: var(--blue-dark); }
+    .ops-form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px 10px;
+      background: #ffffff;
+    }
+    .ops-form input[type="text"] {
+      flex: 1 1 auto;
+      padding: 8px 10px;
+      font-size: 12.8px;
+    }
+    @media (max-width: 576px) {
+      .ops-fab { right: 12px; bottom: 12px; padding: 10px 14px; font-size: 12.5px; }
+      .ops-drawer { right: 12px; bottom: 64px; }
+    }
   </style>
 </head>
 <body>
@@ -990,6 +1100,42 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- CHAT OPERATIVO FLOTANTE -->
+  <button type="button" id="ops-chat-fab" class="ops-fab" aria-label="Abrir chat de cambios en vivo">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+    </svg>
+    Chat · Reprogramar
+  </button>
+
+  <div id="ops-chat-drawer" class="ops-drawer hidden" role="dialog" aria-label="Chat operativo de recorrido">
+    <div class="ops-head">
+      <div>
+        <div class="ops-title">Asistente de Recorrido en Vivo</div>
+        <div class="ops-sub">Cancelá, reprogramá o agregá paradas y se actualiza todo</div>
+      </div>
+      <button type="button" id="ops-chat-close" class="btn-top" style="padding:4px 9px;">Cerrar</button>
+    </div>
+    <div id="ops-messages" class="ops-messages">
+      <div class="ops-msg ops-msg-bot">Decime o escribime cualquier cambio en vivo y actualizo mapa, pedidos y horarios:
+- "Canceló Juan Pérez"
+- "Ya entregué la parada 1"
+- "Cambiá el horario de Bedoya 650 de 16 a 18"
+- "Pasá Federico Castro para mañana"
+- "Rearmá el recorrido"</div>
+    </div>
+    <div class="ops-chips">
+      <button type="button" class="ops-chip" data-ops="Rearmá el recorrido">Rearmar recorrido</button>
+      <button type="button" class="ops-chip" data-ops="Canceló la parada ">Cancelar parada...</button>
+      <button type="button" class="ops-chip" data-ops="Ya entregué la parada ">Marcar entregada...</button>
+    </div>
+    <form id="ops-form" class="ops-form">
+      <input type="text" id="ops-input" placeholder="Ej: Canceló Juan Pérez..." autocomplete="off" />
+      <button type="button" id="ops-mic" class="btn btn-outline btn-sm" title="Dictar cambio por voz" aria-label="Dictar cambio por voz">Voz</button>
+      <button type="submit" id="ops-send" class="btn btn-primary btn-sm">Enviar</button>
+    </form>
   </div>
 
   <script
@@ -1655,6 +1801,122 @@
         }
       }
 
+      function renderRouteFromData(route) {
+        if (!route) return;
+        const summaryEl = document.getElementById('route-summary-text');
+        state.route = route;
+        summaryEl.innerHTML =
+          `Salida: <strong>${esc(route.origin.address)}</strong> · Hora salida aprox: <strong>${esc(route.suggested_departure)} hs</strong> · Regreso aprox: <strong>${esc(route.estimated_return_time)} hs</strong> (+${route.return_km} km vuelta) · ${route.total_stops} parada(s) · ~${route.total_km} km`;
+        renderScheduleSummary({
+          has_route: route.total_stops > 0,
+          origin_address: route.origin.address,
+          suggested_departure: route.suggested_departure,
+          estimated_return_time: route.estimated_return_time,
+          return_km: route.return_km,
+          return_drive_minutes: route.return_drive_minutes,
+        });
+
+        const approxBox = document.getElementById('route-approx-alert');
+        if (route.approx_count > 0 && approxBox) {
+          approxBox.classList.remove('hidden');
+          approxBox.textContent = `Aviso: ${route.approx_count} entrega(s) se ubicaron con la dirección registrada más cercana (${route.approx_stops.map((a) => a.address_raw).join(', ')}). Verificar altura exacta al llegar.`;
+        } else if (approxBox) {
+          approxBox.classList.add('hidden');
+        }
+
+        const unloc = document.getElementById('route-unlocated');
+        if (route.unlocated_count > 0) {
+          unloc.classList.remove('hidden');
+          unloc.textContent = `Atención: ${route.unlocated_count} entrega(s) no pudieron ubicarse en el mapa (${route.unlocated_stops.map((u) => u.address_raw).join(', ')}). Editalas en Dashboard para incluirlas.`;
+        } else {
+          unloc.classList.add('hidden');
+        }
+
+        const legsBox = document.getElementById('route-legs');
+        if (!route.legs.length) {
+          legsBox.innerHTML = '<div class="crm-card"><div class="crm-sub">No hay entregas pendientes ubicadas para armar un recorrido.</div></div>';
+        } else {
+          legsBox.innerHTML = route.legs.map((leg) => `
+            <div class="leg-card">
+              <div>
+                <div class="crm-title">${esc(leg.label)}</div>
+                <div class="crm-sub">Salida: ${esc(leg.origin_label)} · ${leg.stop_count} parada(s) · Aprox. ${esc(leg.eta_start)} a ${esc(leg.eta_end)} hs</div>
+              </div>
+              <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
+                Abrir en Google Maps
+              </a>
+            </div>
+          `).join('');
+        }
+
+        const stopsBox = document.getElementById('route-stops-list');
+        stopsBox.innerHTML = route.ordered_stops.map((s) => {
+          const etaBadge = s.eta_status === 'tarde'
+            ? `<span class="pill pill-red">Llegada aprox: ${esc(s.eta_time)} hs (fuera de franja)</span>`
+            : (s.eta_status === 'espera'
+              ? `<span class="pill pill-blue">Llegada aprox: ${esc(s.eta_time)} hs (espera ${s.wait_minutes} min)</span>`
+              : `<span class="pill pill-green">Llegada aprox: ${esc(s.eta_time)} hs</span>`);
+          const stopWa = buildWhatsAppUrl(
+            s.customer_phone,
+            `Hola ${s.customer_name || ''}, soy del reparto. Llego aprox. a las ${s.eta_time} hs a ${s.address_raw} con tu pedido.`
+          );
+          return `
+            <div class="crm-card ${s.is_approx ? 'is-priority' : ''}">
+              <div class="crm-row">
+                <div class="crm-person">
+                  <span class="avatar-circle" style="${s.is_approx ? 'background:#d97706;' : ''}">${s.route_order}</span>
+                  <div>
+                    <div class="crm-title">${esc(s.address_raw)} · ${esc(s.locality)}</div>
+                    <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km (~${s.drive_minutes} min)${stopWa ? ` · <a href="${stopWa}" target="_blank" rel="noopener" style="color:#15803d; font-weight:600; text-decoration:underline;">WhatsApp ${esc(s.customer_phone)}</a>` : ''}</div>
+                    <div class="pill-row">
+                      ${etaBadge}
+                      ${s.is_approx ? '<span class="pill pill-amber">Solo dirección más cercana — verificar altura</span>' : ''}
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0;">
+                  ${stopWa ? `<a href="${stopWa}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="color:#15803d; border-color:#86efac;">WhatsApp</a>` : ''}
+                  <a href="${s.maps_single_url}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ir a esta parada</a>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="crm-card"><div class="crm-sub">Sin paradas ordenadas todavía.</div></div>';
+
+        ensureMap(route.origin.lat, route.origin.lng);
+        state.mapLayer.clearLayers();
+        const latlngs = [[route.origin.lat, route.origin.lng]];
+        L.circleMarker([route.origin.lat, route.origin.lng], {
+          radius: 8,
+          color: '#111827',
+          fillColor: '#111827',
+          fillOpacity: 1,
+        }).bindPopup(`<strong>Base de salida (${esc(route.suggested_departure)} hs)</strong><br>${esc(route.origin.address)}`).addTo(state.mapLayer);
+
+        route.ordered_stops.forEach((s) => {
+          latlngs.push([s.lat, s.lng]);
+          const pinBg = s.is_approx ? '#d97706' : '#1976d2';
+          const icon = L.divIcon({
+            className: 'custom-pin',
+            html: `<div style="background:${pinBg};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${s.route_order}</div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13],
+          });
+          const approxNote = s.is_approx ? '<br><em>Solo dirección más cercana</em>' : '';
+          L.marker([s.lat, s.lng], { icon })
+            .bindPopup(`<strong>#${s.route_order} ${esc(s.address_raw)}</strong><br>Llegada aprox: ${esc(s.eta_time)} hs<br>${esc(s.slot_label)}${approxNote}`)
+            .addTo(state.mapLayer);
+        });
+
+        if (latlngs.length > 1) {
+          L.polyline(latlngs, { color: '#1976d2', weight: 3.5, opacity: 0.85 }).addTo(state.mapLayer);
+          state.map.fitBounds(latlngs, { padding: [30, 30] });
+        } else {
+          state.map.setView([route.origin.lat, route.origin.lng], 13);
+        }
+        setTimeout(() => state.map.invalidateSize(), 150);
+      }
+
       async function optimizeRoute() {
         switchTab('ruta');
         const summaryEl = document.getElementById('route-summary-text');
@@ -1666,118 +1928,7 @@
             method: 'POST',
             body: JSON.stringify({ date: state.date, departure_time: manualDep }),
           });
-          const route = data.route;
-          state.route = route;
-          summaryEl.innerHTML =
-            `Salida: <strong>${esc(route.origin.address)}</strong> · Hora salida aprox: <strong>${esc(route.suggested_departure)} hs</strong> · Regreso aprox: <strong>${esc(route.estimated_return_time)} hs</strong> (+${route.return_km} km vuelta) · ${route.total_stops} parada(s) · ~${route.total_km} km`;
-          renderScheduleSummary({
-            has_route: route.total_stops > 0,
-            origin_address: route.origin.address,
-            suggested_departure: route.suggested_departure,
-            estimated_return_time: route.estimated_return_time,
-            return_km: route.return_km,
-            return_drive_minutes: route.return_drive_minutes,
-          });
-
-          const approxBox = document.getElementById('route-approx-alert');
-          if (route.approx_count > 0 && approxBox) {
-            approxBox.classList.remove('hidden');
-            approxBox.textContent = `Aviso: ${route.approx_count} entrega(s) se ubicaron con la dirección registrada más cercana (${route.approx_stops.map((a) => a.address_raw).join(', ')}). Verificar altura exacta al llegar.`;
-          } else if (approxBox) {
-            approxBox.classList.add('hidden');
-          }
-
-          const unloc = document.getElementById('route-unlocated');
-          if (route.unlocated_count > 0) {
-            unloc.classList.remove('hidden');
-            unloc.textContent = `Atención: ${route.unlocated_count} entrega(s) no pudieron ubicarse en el mapa (${route.unlocated_stops.map((u) => u.address_raw).join(', ')}). Editalas en Dashboard para incluirlas.`;
-          } else {
-            unloc.classList.add('hidden');
-          }
-
-          const legsBox = document.getElementById('route-legs');
-          if (!route.legs.length) {
-            legsBox.innerHTML = '<div class="crm-card"><div class="crm-sub">No hay entregas pendientes ubicadas para armar un recorrido.</div></div>';
-          } else {
-            legsBox.innerHTML = route.legs.map((leg) => `
-              <div class="leg-card">
-                <div>
-                  <div class="crm-title">${esc(leg.label)}</div>
-                  <div class="crm-sub">Salida: ${esc(leg.origin_label)} · ${leg.stop_count} parada(s) · Aprox. ${esc(leg.eta_start)} a ${esc(leg.eta_end)} hs</div>
-                </div>
-                <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
-                  Abrir en Google Maps
-                </a>
-              </div>
-            `).join('');
-          }
-
-          const stopsBox = document.getElementById('route-stops-list');
-          stopsBox.innerHTML = route.ordered_stops.map((s) => {
-            const etaBadge = s.eta_status === 'tarde'
-              ? `<span class="pill pill-red">Llegada aprox: ${esc(s.eta_time)} hs (fuera de franja)</span>`
-              : (s.eta_status === 'espera'
-                ? `<span class="pill pill-blue">Llegada aprox: ${esc(s.eta_time)} hs (espera ${s.wait_minutes} min)</span>`
-                : `<span class="pill pill-green">Llegada aprox: ${esc(s.eta_time)} hs</span>`);
-            const stopWa = buildWhatsAppUrl(
-              s.customer_phone,
-              `Hola ${s.customer_name || ''}, soy del reparto. Llego aprox. a las ${s.eta_time} hs a ${s.address_raw} con tu pedido.`
-            );
-            return `
-              <div class="crm-card ${s.is_approx ? 'is-priority' : ''}">
-                <div class="crm-row">
-                  <div class="crm-person">
-                    <span class="avatar-circle" style="${s.is_approx ? 'background:#d97706;' : ''}">${s.route_order}</span>
-                    <div>
-                      <div class="crm-title">${esc(s.address_raw)} · ${esc(s.locality)}</div>
-                      <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km (~${s.drive_minutes} min)${stopWa ? ` · <a href="${stopWa}" target="_blank" rel="noopener" style="color:#15803d; font-weight:600; text-decoration:underline;">WhatsApp ${esc(s.customer_phone)}</a>` : ''}</div>
-                      <div class="pill-row">
-                        ${etaBadge}
-                        ${s.is_approx ? '<span class="pill pill-amber">Solo dirección más cercana — verificar altura</span>' : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <div style="display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0;">
-                    ${stopWa ? `<a href="${stopWa}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="color:#15803d; border-color:#86efac;">WhatsApp</a>` : ''}
-                    <a href="${s.maps_single_url}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ir a esta parada</a>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('') || '<div class="crm-card"><div class="crm-sub">Sin paradas ordenadas todavía.</div></div>';
-
-          ensureMap(route.origin.lat, route.origin.lng);
-          state.mapLayer.clearLayers();
-          const latlngs = [[route.origin.lat, route.origin.lng]];
-          L.circleMarker([route.origin.lat, route.origin.lng], {
-            radius: 8,
-            color: '#111827',
-            fillColor: '#111827',
-            fillOpacity: 1,
-          }).bindPopup(`<strong>Base de salida (${esc(route.suggested_departure)} hs)</strong><br>${esc(route.origin.address)}`).addTo(state.mapLayer);
-
-          route.ordered_stops.forEach((s) => {
-            latlngs.push([s.lat, s.lng]);
-            const pinBg = s.is_approx ? '#d97706' : '#1976d2';
-            const icon = L.divIcon({
-              className: 'custom-pin',
-              html: `<div style="background:${pinBg};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${s.route_order}</div>`,
-              iconSize: [26, 26],
-              iconAnchor: [13, 13],
-            });
-            const approxNote = s.is_approx ? '<br><em>Solo dirección más cercana</em>' : '';
-            L.marker([s.lat, s.lng], { icon })
-              .bindPopup(`<strong>#${s.route_order} ${esc(s.address_raw)}</strong><br>Llegada aprox: ${esc(s.eta_time)} hs<br>${esc(s.slot_label)}${approxNote}`)
-              .addTo(state.mapLayer);
-          });
-
-          if (latlngs.length > 1) {
-            L.polyline(latlngs, { color: '#1976d2', weight: 3.5, opacity: 0.85 }).addTo(state.mapLayer);
-            state.map.fitBounds(latlngs, { padding: [30, 30] });
-          } else {
-            state.map.setView([route.origin.lat, route.origin.lng], 13);
-          }
-          setTimeout(() => state.map.invalidateSize(), 150);
+          renderRouteFromData(data.route);
           await loadDeliveries();
         } catch (err) {
           summaryEl.textContent = 'Error: ' + err.message;
@@ -2160,6 +2311,110 @@
           alert('Para instalar en iPhone: tocá el botón Compartir (cuadrado con flecha arriba) y elegí "Agregar a inicio".');
         }
       });
+
+      // === CHAT OPERATIVO EN VIVO (CANCELAR / REPROGRAMAR / REARMAR RECORRIDO) ===
+      const opsFab = document.getElementById('ops-chat-fab');
+      const opsDrawer = document.getElementById('ops-chat-drawer');
+      const opsClose = document.getElementById('ops-chat-close');
+      const opsMessages = document.getElementById('ops-messages');
+      const opsForm = document.getElementById('ops-form');
+      const opsInput = document.getElementById('ops-input');
+      const opsMic = document.getElementById('ops-mic');
+
+      function appendOpsMsg(text, who = 'bot') {
+        const div = document.createElement('div');
+        div.className = `ops-msg ${who === 'user' ? 'ops-msg-user' : 'ops-msg-bot'}`;
+        div.textContent = text;
+        opsMessages.appendChild(div);
+        opsMessages.scrollTop = opsMessages.scrollHeight;
+      }
+
+      async function sendOpsCommand(text) {
+        const clean = (text || '').trim();
+        if (!clean) return;
+        appendOpsMsg(clean, 'user');
+        const depInput = document.getElementById('route-departure-time');
+        try {
+          const res = await api('/api/assistant/command', {
+            method: 'POST',
+            body: JSON.stringify({
+              date: state.date,
+              text: clean,
+              departure_time: depInput ? depInput.value.trim() : '',
+            }),
+          });
+          appendOpsMsg(res.reply || 'Listo, recorrido actualizado.', 'bot');
+          if (res.route) {
+            renderRouteFromData(res.route);
+          }
+          await loadDeliveries();
+          if (!document.getElementById('tab-history').classList.contains('hidden')) {
+            await loadHistory();
+          }
+        } catch (err) {
+          appendOpsMsg('Error: ' + err.message, 'bot');
+        }
+      }
+
+      opsFab?.addEventListener('click', () => {
+        opsDrawer.classList.toggle('hidden');
+        if (!opsDrawer.classList.contains('hidden')) opsInput?.focus();
+      });
+      opsClose?.addEventListener('click', () => opsDrawer.classList.add('hidden'));
+
+      document.querySelectorAll('.ops-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const val = chip.getAttribute('data-ops') || '';
+          if (val.endsWith(' ')) {
+            opsInput.value = val;
+            opsInput.focus();
+          } else {
+            sendOpsCommand(val);
+          }
+        });
+      });
+
+      opsForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const txt = opsInput.value.trim();
+        if (!txt) return;
+        opsInput.value = '';
+        sendOpsCommand(txt);
+      });
+
+      if (SpeechAPI && opsMic) {
+        const opsRecog = new SpeechAPI();
+        opsRecog.lang = 'es-AR';
+        opsRecog.interimResults = false;
+        opsRecog.continuous = false;
+        let opsListening = false;
+
+        opsRecog.onstart = () => {
+          opsListening = true;
+          opsMic.classList.add('btn-mic-active');
+          opsMic.textContent = '...';
+        };
+        opsRecog.onresult = (ev) => {
+          const txt = ev.results?.[0]?.[0]?.transcript || '';
+          if (txt.trim()) sendOpsCommand(txt.trim());
+        };
+        opsRecog.onerror = () => {
+          opsListening = false;
+          opsMic.classList.remove('btn-mic-active');
+          opsMic.textContent = 'Voz';
+        };
+        opsRecog.onend = () => {
+          opsListening = false;
+          opsMic.classList.remove('btn-mic-active');
+          opsMic.textContent = 'Voz';
+        };
+        opsMic.addEventListener('click', () => {
+          if (opsListening) opsRecog.stop();
+          else opsRecog.start();
+        });
+      } else if (opsMic) {
+        opsMic.classList.add('hidden');
+      }
 
       boot();
     })();
