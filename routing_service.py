@@ -6,7 +6,7 @@ import urllib.request
 
 from db import get_cached_geocode, save_cached_geocode, update_delivery
 
-# Bounding box Córdoba Capital y Gran Córdoba (Villa Allende, Carlos Paz, La Calera, Alta Gracia, Río Ceballos, etc.)
+# Bounding box Córdoba Capital y Gran Córdoba
 CORDOBA_BOUNDS = {
     "south": -31.85,
     "west": -64.75,
@@ -30,14 +30,17 @@ SLOT_LABELS = {
     "cualquiera": "Sin horario fijo",
 }
 
-
-SLOT_DEFAULT_START_MIN = {
-    "manana": 9 * 60,
-    "siesta": 13 * 60,
-    "tarde": 16 * 60,
-    "noche": 20 * 60,
-    "cualquiera": 9 * 60,
+SLOT_DEFAULT_WINDOWS = {
+    "manana": (9 * 60, 13 * 60),
+    "siesta": (13 * 60, 16 * 60),
+    "tarde": (16 * 60, 20 * 60),
+    "noche": (20 * 60, 22 * 60),
+    "cualquiera": (9 * 60, 21 * 60),
 }
+
+DWELL_MINUTES = 6  # minutos promedio para estacionar y entregar cada paquete
+MAX_IDLE_GAP_MINUTES = 45  # si hay >45 min muertos obligatorios entre paradas, conviene otra salida/turno
+MAX_STOPS_PER_GMAPS_LEG = 10  # 9 waypoints + 1 destino en URL de Google Maps
 
 
 def _parse_hhmm_to_min(val: str) -> int | None:
@@ -58,6 +61,16 @@ def _min_to_hhmm(total_min: int) -> str:
     return f"{mins // 60:02d}:{mins % 60:02d}"
 
 
+def _fmt_duration(minutes: int) -> str:
+    m = max(0, int(round(minutes)))
+    h, rem = divmod(m, 60)
+    if h == 0:
+        return f"{rem} min"
+    if rem == 0:
+        return f"{h}h"
+    return f"{h}h {rem}m"
+
+
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     r = 6371.0
     p1 = math.radians(lat1)
@@ -68,16 +81,21 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+def _est_drive_min_haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> tuple[float, int]:
+    km = round(haversine_km(lat1, lng1, lat2, lng2) * 1.28, 2)
+    # Velocidad urbana realista en Córdoba ~28 km/h promedio (avenidas + semáforos)
+    mins = max(3, int(round((km / 28.0) * 60)))
+    return km, mins
+
+
 def _clean_street_prefix(address: str) -> str:
     clean = (address or "").strip()
-    # OSM/Nominatim no indexa la palabra literal "Calle" al inicio
     clean = re.sub(r"^\s*calle\s+", "", clean, flags=re.I)
     return clean.strip()
 
 
 def _strip_house_number(address: str) -> str:
     clean = _clean_street_prefix(address)
-    # Quitar piso/depto/manzana/lote y altura numérica final
     clean = re.sub(r"\b(?:piso|depto|dpto|dto|pb|manzana|mz|lote|lt|casa|torre)\b.*$", "", clean, flags=re.I).strip(" ,.-")
     clean = re.sub(r"\s+\d{1,5}[a-z]?\s*$", "", clean, flags=re.I).strip(" ,.-")
     return clean
@@ -193,7 +211,6 @@ def geocode_address(address: str, locality: str = "Córdoba", google_api_key: st
             "provider": cached["provider"] + " (cache)",
         }
 
-    # 1. Intento exacto (con altura, sin prefijo "Calle ")
     hit = _query_google_geocode(full_query, locality, google_api_key) or _query_nominatim(full_query, locality)
     if hit:
         status = "approx" if hit.get("is_approx") else "ok"
@@ -208,7 +225,6 @@ def geocode_address(address: str, locality: str = "Córdoba", google_api_key: st
             "provider": prov,
         }
 
-    # 2. Fallback: buscar la dirección/calle registrada más cercana (sin altura y/o sin Av./Bv.)
     street_only = _strip_house_number(address)
     fallback_candidates = []
     if street_only and street_only.lower() != _clean_street_prefix(address).lower():
@@ -243,40 +259,142 @@ def geocode_address(address: str, locality: str = "Córdoba", google_api_key: st
     }
 
 
-def _nearest_neighbor_order(start_lat: float, start_lng: float, stops: list[dict]) -> list[dict]:
-    remaining = list(stops)
-    ordered = []
-    cur_lat, cur_lng = start_lat, start_lng
+def _fetch_osrm_route(points: list[tuple[float, float]]) -> dict | None:
+    """Fetch real street distances, durations and geometry from OSRM for a sequence of (lat, lng) points."""
+    if len(points) < 2:
+        return None
+    coords = ";".join(f"{lng:.6f},{lat:.6f}" for lat, lng in points)
+    url = f"https://router.project-osrm.org/route/v1/driving/{coords}?overview=simplified&geometries=geojson&steps=false"
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"Accept": "application/json", "User-Agent": "ArielRepartosCordoba/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if data.get("code") == "Ok" and data.get("routes"):
+            r = data["routes"][0]
+            legs = []
+            for leg in r.get("legs", []):
+                km = round((leg.get("distance") or 0.0) / 1000.0, 2)
+                # Factor 1.15 por tráfico urbano/semáforos en Córdoba
+                mins = max(2, int(round(((leg.get("duration") or 0.0) / 60.0) * 1.15)))
+                legs.append((km, mins))
+            # GeoJSON returns [lng, lat], convert to [lat, lng] for Leaflet
+            geom_coords = [
+                [round(pt[1], 5), round(pt[0], 5)]
+                for pt in (r.get("geometry", {}).get("coordinates") or [])
+            ]
+            return {"legs": legs, "geometry": geom_coords, "provider": "osrm"}
+    except Exception:
+        return None
+    return None
+
+
+def _stop_window(stop: dict) -> tuple[int, int]:
+    slot = stop.get("time_slot") or "cualquiera"
+    def_from, def_to = SLOT_DEFAULT_WINDOWS.get(slot, (9 * 60, 21 * 60))
+    wf = _parse_hhmm_to_min(stop.get("time_from") or "")
+    wt = _parse_hhmm_to_min(stop.get("time_to") or "")
+    if wf is None and wt is None:
+        return def_from, def_to
+    if wf is None:
+        wf = max(7 * 60, wt - 120)
+    if wt is None:
+        wt = min(22 * 60, wf + 120)
+    if wt < wf:
+        wt = wf + 60
+    return wf, wt
+
+
+def _order_stops_time_aware(origin_lat: float, origin_lng: float, stops: list[dict]) -> list[dict]:
+    """Order stops respecting exact time windows [win_from, win_to] and minimizing travel + idle waiting."""
+    if len(stops) <= 1:
+        return list(stops)
+
+    remaining = []
+    for s in stops:
+        wf, wt = _stop_window(s)
+        remaining.append((wf, wt, s))
+
+    # Start by picking the earliest-closing / earliest-opening stop near origin
+    remaining.sort(key=lambda x: (x[1], x[0]))
+    first_wf, first_wt, first_stop = remaining.pop(0)
+    ordered = [first_stop]
+
+    _, drive0 = _est_drive_min_haversine(origin_lat, origin_lng, first_stop["lat"], first_stop["lng"])
+    # Ideal start of first stop: late enough to avoid unnecessary wait for stop 2, but within [first_wf, first_wt]
+    cur_time = first_wf + DWELL_MINUTES
+    cur_lat, cur_lng = first_stop["lat"], first_stop["lng"]
+
     while remaining:
         best_idx = 0
-        best_dist = float("inf")
-        for i, st in enumerate(remaining):
-            d = haversine_km(cur_lat, cur_lng, st["lat"], st["lng"])
-            if d < best_dist:
-                best_dist = d
+        best_score = float("inf")
+        for i, (wf, wt, st) in enumerate(remaining):
+            km, drive = _est_drive_min_haversine(cur_lat, cur_lng, st["lat"], st["lng"])
+            arr = cur_time + drive
+            wait = max(0, wf - arr)
+            late = max(0, arr - wt)
+            # Strong penalty for arriving late, moderate penalty for long wait, plus drive time and urgency
+            urgency = (wt - cur_time) * 0.08
+            score = drive + (wait * 1.15) + (late * 12.0) + max(0.0, urgency)
+            if score < best_score:
+                best_score = score
                 best_idx = i
-        chosen = remaining.pop(best_idx)
-        ordered.append(chosen)
-        cur_lat, cur_lng = chosen["lat"], chosen["lng"]
 
-    # Simple 2-opt refinement keeping start fixed
-    if len(ordered) >= 4:
-        improved = True
-        while improved:
-            improved = False
-            for i in range(len(ordered) - 1):
-                for j in range(i + 1, len(ordered)):
-                    prev_lat = start_lat if i == 0 else ordered[i - 1]["lat"]
-                    prev_lng = start_lng if i == 0 else ordered[i - 1]["lng"]
-                    cur_cost = haversine_km(prev_lat, prev_lng, ordered[i]["lat"], ordered[i]["lng"])
-                    new_cost = haversine_km(prev_lat, prev_lng, ordered[j]["lat"], ordered[j]["lng"])
-                    if j + 1 < len(ordered):
-                        cur_cost += haversine_km(ordered[j]["lat"], ordered[j]["lng"], ordered[j + 1]["lat"], ordered[j + 1]["lng"])
-                        new_cost += haversine_km(ordered[i]["lat"], ordered[i]["lng"], ordered[j + 1]["lat"], ordered[j + 1]["lng"])
-                    if new_cost + 0.05 < cur_cost:
-                        ordered[i : j + 1] = reversed(ordered[i : j + 1])
-                        improved = True
+        wf, wt, chosen = remaining.pop(best_idx)
+        _, drive = _est_drive_min_haversine(cur_lat, cur_lng, chosen["lat"], chosen["lng"])
+        cur_time = max(cur_time + drive, wf) + DWELL_MINUTES
+        cur_lat, cur_lng = chosen["lat"], chosen["lng"]
+        ordered.append(chosen)
+
     return ordered
+
+
+def _compute_optimal_departure(
+    origin_lat: float,
+    origin_lng: float,
+    stops: list[dict],
+    leg_durations: list[int],
+    manual_dep_min: int | None = None,
+) -> int:
+    """Compute the best departure time for a shift so all stops fit in their time windows with minimal waiting."""
+    if not stops:
+        return 9 * 60
+    if manual_dep_min is not None:
+        return manual_dep_min
+
+    # Find the latest departure time D that still meets every stop's win_to (or minimizes waiting on stops 1..k)
+    # Without waiting, arrival at stop i is D + sum(drive_0..i) + i * DWELL
+    cum_offset = 0
+    latest_feasible = 23 * 60
+    earliest_useful = 23 * 60
+
+    for i, st in enumerate(stops):
+        cum_offset += leg_durations[i]
+        wf, wt = _stop_window(st)
+        # To not arrive after wt: D + cum_offset <= wt -> D <= wt - cum_offset
+        latest_feasible = min(latest_feasible, wt - cum_offset)
+        # Earliest useful departure so we don't wait before stop i: D >= wf - cum_offset
+        earliest_useful = min(earliest_useful, wf - cum_offset) if i == 0 else max(earliest_useful, wf - cum_offset)
+        cum_offset += DWELL_MINUTES
+
+    # Pick latest_feasible if it reduces idle waiting compared to earliest_useful, capped with 10 min safety margin
+    # Also ensure we don't depart earlier than needed for stop 0's win_from
+    wf0, wt0 = _stop_window(stops[0])
+    min_dep_stop0 = wf0 - leg_durations[0]
+    max_dep_stop0 = wt0 - leg_durations[0]
+
+    # Target: as late as possible within [min_dep_stop0, latest_feasible - 10] so waiting before stop 1..n is minimized
+    safe_latest = latest_feasible - 10
+    if safe_latest >= min_dep_stop0:
+        dep = min(max_dep_stop0 - 5, max(min_dep_stop0, min(earliest_useful, safe_latest)))
+    else:
+        dep = min_dep_stop0
+
+    # Round down to nearest 5 minutes for a clean human recommendation (e.g. 10:25 instead of 10:27)
+    dep = max(6 * 60, int(dep // 5) * 5)
+    return dep
 
 
 def build_google_maps_leg_url(origin_coord: str, stops: list[dict]) -> str:
@@ -297,11 +415,59 @@ def build_google_maps_leg_url(origin_coord: str, stops: list[dict]) -> str:
     return "https://www.google.com/maps/dir/?" + urllib.parse.urlencode(params, safe=",|")
 
 
+def _split_into_real_shifts(
+    origin_lat: float,
+    origin_lng: float,
+    ordered: list[dict],
+    force_single_shift: bool = False,
+) -> list[list[dict]]:
+    """Split ordered stops into separate real shifts (e.g. Mañana / Tarde / Noche) whenever there is a >45m forced idle gap."""
+    if not ordered:
+        return []
+    if force_single_shift or len(ordered) == 1:
+        return [ordered]
+
+    shifts: list[list[dict]] = []
+    current_shift: list[dict] = [ordered[0]]
+
+    for nxt in ordered[1:]:
+        # Check if appending `nxt` to `current_shift` forces a huge idle wait even with optimal departure
+        candidate = current_shift + [nxt]
+        leg_durs = []
+        plat, plng = origin_lat, origin_lng
+        for st in candidate:
+            _, dm = _est_drive_min_haversine(plat, plng, st["lat"], st["lng"])
+            leg_durs.append(dm)
+            plat, plng = st["lat"], st["lng"]
+
+        dep = _compute_optimal_departure(origin_lat, origin_lng, candidate, leg_durs)
+        clock = dep
+        max_wait = 0
+        for i, st in enumerate(candidate):
+            wf, _ = _stop_window(st)
+            arr = clock + leg_durs[i]
+            wait = max(0, wf - arr)
+            if wait > max_wait:
+                max_wait = wait
+            clock = max(arr, wf) + DWELL_MINUTES
+
+        if max_wait > MAX_IDLE_GAP_MINUTES:
+            shifts.append(current_shift)
+            current_shift = [nxt]
+        else:
+            current_shift.append(nxt)
+
+    if current_shift:
+        shifts.append(current_shift)
+    return shifts
+
+
 def build_optimized_route(
     deliveries: list[dict],
     settings: dict,
     persist_order: bool = True,
     departure_time: str = "",
+    use_live_osrm: bool = True,
 ) -> dict:
     origin_lat = float(settings.get("origin_lat") or -31.4626313)
     origin_lng = float(settings.get("origin_lng") or -64.1537029)
@@ -311,135 +477,151 @@ def build_optimized_route(
     located = [d for d in active if d.get("lat") is not None and d.get("lng") is not None]
     unlocated = [d for d in active if d.get("lat") is None or d.get("lng") is None]
 
-    # Group by time_slot respecting schedule priority first, then optimize distance inside each block
-    buckets: dict[str, list[dict]] = {k: [] for k in SLOT_PRIORITY.keys()}
-    for item in located:
-        slot = item.get("time_slot") or "cualquiera"
-        if slot not in buckets:
-            slot = "cualquiera"
-        buckets[slot].append(item)
-
-    ordered_stops: list[dict] = []
-    cur_lat, cur_lng = origin_lat, origin_lng
-
-    for slot_key in sorted(SLOT_PRIORITY.keys(), key=lambda k: SLOT_PRIORITY[k]):
-        group = buckets[slot_key]
-        if not group:
-            continue
-        group.sort(key=lambda x: (x.get("time_to") or "99:99", x.get("time_from") or "99:99"))
-        optimized_group = _nearest_neighbor_order(cur_lat, cur_lng, group)
-        ordered_stops.extend(optimized_group)
-        cur_lat = optimized_group[-1]["lat"]
-        cur_lng = optimized_group[-1]["lng"]
-
-    # Determinar hora de salida sugerida (manual o calculada automáticamente según primera parada)
+    ordered = _order_stops_time_aware(origin_lat, origin_lng, located)
     manual_dep_min = _parse_hhmm_to_min(departure_time)
-    if manual_dep_min is not None:
-        departure_min = manual_dep_min
-    elif ordered_stops:
-        first = ordered_stops[0]
-        first_km = haversine_km(origin_lat, origin_lng, first["lat"], first["lng"]) * 1.28
-        first_drive = max(5, int(round((first_km / 24.0) * 60)))
-        first_start = _parse_hhmm_to_min(first.get("time_from") or "")
-        if first_start is None:
-            first_start = SLOT_DEFAULT_START_MIN.get(first.get("time_slot") or "cualquiera", 9 * 60)
-        departure_min = max(6 * 60, first_start - first_drive)
-    else:
-        departure_min = 9 * 60
 
-    suggested_departure = _min_to_hhmm(departure_min)
+    # Split into real shifts when there's a big forced idle gap (unless user manually forced a single departure)
+    shifts_raw = _split_into_real_shifts(
+        origin_lat,
+        origin_lng,
+        ordered,
+        force_single_shift=(manual_dep_min is not None),
+    )
 
-    # Compute distances, ETAs per stop and persist route_order
-    DWELL_MINUTES = 6
-    total_km = 0.0
-    prev_lat, prev_lng = origin_lat, origin_lng
-    cur_clock_min = departure_min
-    enriched_stops = []
-    approx_stops = []
+    enriched_stops: list[dict] = []
+    approx_stops: list[dict] = []
+    legs: list[dict] = []
+    route_geometries: list[list[list[float]]] = []
+    routing_provider = "estimated"
 
-    for idx, stop in enumerate(ordered_stops, start=1):
-        leg_km = round(haversine_km(prev_lat, prev_lng, stop["lat"], stop["lng"]) * 1.28, 2)
-        drive_min = max(3, int(round((leg_km / 24.0) * 60)))
-        total_km += leg_km
-        prev_lat, prev_lng = stop["lat"], stop["lng"]
+    global_order = 0
+    total_km_all = 0.0
+    total_active_minutes = 0
+    first_departure = ""
+    last_return = ""
+    last_return_km = 0.0
+    last_return_min = 0
 
-        arrival_min = cur_clock_min + drive_min
-        win_from = _parse_hhmm_to_min(stop.get("time_from") or "")
-        win_to = _parse_hhmm_to_min(stop.get("time_to") or "")
-        wait_min = 0
-        eta_status = "en_horario"
+    origin_coord = f"{origin_lat:.6f},{origin_lng:.6f}"
 
-        if win_from is not None and arrival_min < win_from:
-            wait_min = win_from - arrival_min
-            eta_status = "espera"
-            effective_arrival = win_from
+    for shift_idx, shift_stops in enumerate(shifts_raw, start=1):
+        # Points for this shift: Origin -> stop_1 -> ... -> stop_n -> Origin
+        pts = [(origin_lat, origin_lng)] + [(s["lat"], s["lng"]) for s in shift_stops] + [(origin_lat, origin_lng)]
+        osrm_data = _fetch_osrm_route(pts) if use_live_osrm else None
+
+        if osrm_data and len(osrm_data["legs"]) == len(pts) - 1:
+            routing_provider = "osrm"
+            shift_leg_pairs = osrm_data["legs"]
+            if osrm_data.get("geometry"):
+                route_geometries.append(osrm_data["geometry"])
         else:
-            effective_arrival = arrival_min
+            shift_leg_pairs = []
+            for a, b in zip(pts[:-1], pts[1:]):
+                shift_leg_pairs.append(_est_drive_min_haversine(a[0], a[1], b[0], b[1]))
 
-        if win_to is not None and effective_arrival > win_to:
-            eta_status = "tarde"
-
-        cur_clock_min = effective_arrival + DWELL_MINUTES
-
-        if persist_order and stop.get("id"):
-            update_delivery(int(stop["id"]), {"route_order": idx})
-        enriched = dict(stop)
-        enriched["route_order"] = idx
-        enriched["leg_km"] = leg_km
-        enriched["drive_minutes"] = drive_min
-        enriched["eta_time"] = _min_to_hhmm(effective_arrival)
-        enriched["raw_arrival_time"] = _min_to_hhmm(arrival_min)
-        enriched["wait_minutes"] = wait_min
-        enriched["eta_status"] = eta_status
-        enriched["is_approx"] = (stop.get("geocode_status") == "approx")
-        enriched["slot_label"] = SLOT_LABELS.get(stop.get("time_slot") or "cualquiera", "Sin horario fijo")
-        enriched["maps_single_url"] = (
-            f"https://www.google.com/maps/search/?api=1&query={stop['lat']:.6f},{stop['lng']:.6f}"
+        stop_drive_mins = [pair[1] for pair in shift_leg_pairs[:-1]]
+        shift_dep_min = _compute_optimal_departure(
+            origin_lat,
+            origin_lng,
+            shift_stops,
+            stop_drive_mins,
+            manual_dep_min=manual_dep_min if shift_idx == 1 else None,
         )
-        enriched_stops.append(enriched)
-        if enriched["is_approx"]:
-            approx_stops.append(enriched)
 
-    # Split into Google Maps legs (max 9 waypoints + 1 destination = 10 stops per link)
-    MAX_PER_LEG = 10
-    legs = []
-    leg_origin_coord = f"{origin_lat:.6f},{origin_lng:.6f}"
-    leg_origin_label = origin_address
-    for i in range(0, len(enriched_stops), MAX_PER_LEG):
-        chunk = enriched_stops[i : i + MAX_PER_LEG]
-        leg_num = (i // MAX_PER_LEG) + 1
-        legs.append(
-            {
-                "leg_number": leg_num,
-                "label": f"Tramo {leg_num} (Paradas {i + 1} a {i + len(chunk)})",
-                "origin_label": leg_origin_label,
-                "stop_count": len(chunk),
-                "eta_start": chunk[0]["eta_time"],
-                "eta_end": chunk[-1]["eta_time"],
-                "google_maps_url": build_google_maps_leg_url(leg_origin_coord, chunk),
-                "stops": chunk,
-            }
-        )
-        last_stop = chunk[-1]
-        leg_origin_coord = f"{last_stop['lat']:.6f},{last_stop['lng']:.6f}"
-        leg_origin_label = last_stop["address_raw"]
+        cur_clock = shift_dep_min
+        shift_km = 0.0
+        shift_drive_total = 0
+        shift_wait_total = 0
+        shift_enriched: list[dict] = []
 
-    return_km = 0.0
-    return_drive_min = 0
-    if enriched_stops:
-        last_stop = enriched_stops[-1]
-        return_km = round(haversine_km(last_stop["lat"], last_stop["lng"], origin_lat, origin_lng) * 1.28, 2)
-        return_drive_min = max(3, int(round((return_km / 24.0) * 60)))
+        for idx_in_shift, stop in enumerate(shift_stops):
+            global_order += 1
+            leg_km, drive_min = shift_leg_pairs[idx_in_shift]
+            shift_km += leg_km
+            shift_drive_total += drive_min
 
-    est_minutes = (
-        int(round((total_km / 24.0) * 60 + len(enriched_stops) * DWELL_MINUTES + return_drive_min))
-        if enriched_stops
-        else 0
-    )
-    estimated_end_time = _min_to_hhmm(cur_clock_min) if enriched_stops else suggested_departure
-    estimated_return_time = (
-        _min_to_hhmm(cur_clock_min + return_drive_min) if enriched_stops else suggested_departure
-    )
+            arrival_min = cur_clock + drive_min
+            win_from = _parse_hhmm_to_min(stop.get("time_from") or "")
+            win_to = _parse_hhmm_to_min(stop.get("time_to") or "")
+            wait_min = 0
+            eta_status = "en_horario"
+
+            if win_from is not None and arrival_min < win_from:
+                wait_min = win_from - arrival_min
+                shift_wait_total += wait_min
+                eta_status = "espera" if wait_min >= 10 else "en_horario"
+                effective_arrival = win_from
+            else:
+                effective_arrival = arrival_min
+
+            if win_to is not None and effective_arrival > win_to:
+                eta_status = "tarde"
+
+            cur_clock = effective_arrival + DWELL_MINUTES
+
+            if persist_order and stop.get("id"):
+                update_delivery(int(stop["id"]), {"route_order": global_order})
+
+            enriched = dict(stop)
+            enriched["route_order"] = global_order
+            enriched["shift_number"] = shift_idx
+            enriched["leg_km"] = leg_km
+            enriched["drive_minutes"] = drive_min
+            enriched["eta_time"] = _min_to_hhmm(effective_arrival)
+            enriched["raw_arrival_time"] = _min_to_hhmm(arrival_min)
+            enriched["wait_minutes"] = wait_min
+            enriched["eta_status"] = eta_status
+            enriched["is_approx"] = (stop.get("geocode_status") == "approx")
+            enriched["slot_label"] = SLOT_LABELS.get(stop.get("time_slot") or "cualquiera", "Sin horario fijo")
+            enriched["maps_single_url"] = (
+                f"https://www.google.com/maps/search/?api=1&query={stop['lat']:.6f},{stop['lng']:.6f}"
+            )
+            shift_enriched.append(enriched)
+            enriched_stops.append(enriched)
+            if enriched["is_approx"]:
+                approx_stops.append(enriched)
+
+        return_km, return_min = shift_leg_pairs[-1]
+        shift_km_with_return = round(shift_km + return_km, 1)
+        shift_return_min = cur_clock + return_min
+        shift_active_min = shift_drive_total + return_min + len(shift_enriched) * DWELL_MINUTES + shift_wait_total
+
+        total_km_all += shift_km_with_return
+        total_active_minutes += shift_active_min
+        if shift_idx == 1:
+            first_departure = _min_to_hhmm(shift_dep_min)
+        last_return = _min_to_hhmm(shift_return_min)
+        last_return_km = return_km
+        last_return_min = return_min
+
+        # Split shift into Google Maps URL chunks if > 10 stops
+        chunk_origin_coord = origin_coord
+        chunk_origin_label = origin_address
+        for i in range(0, len(shift_enriched), MAX_STOPS_PER_GMAPS_LEG):
+            chunk = shift_enriched[i : i + MAX_STOPS_PER_GMAPS_LEG]
+            sub_tag = f" · Parte {(i // MAX_STOPS_PER_GMAPS_LEG) + 1}" if len(shift_enriched) > MAX_STOPS_PER_GMAPS_LEG else ""
+            shift_name = f"Salida {shift_idx}{sub_tag}" if len(shifts_raw) > 1 else f"Recorrido{sub_tag}"
+            legs.append(
+                {
+                    "leg_number": len(legs) + 1,
+                    "shift_number": shift_idx,
+                    "label": f"{shift_name} (Paradas {chunk[0]['route_order']} a {chunk[-1]['route_order']})",
+                    "origin_label": chunk_origin_label,
+                    "departure_time": _min_to_hhmm(shift_dep_min) if i == 0 else chunk[0]["eta_time"],
+                    "return_time": _min_to_hhmm(shift_return_min),
+                    "duration_minutes": shift_active_min,
+                    "duration_label": _fmt_duration(shift_active_min),
+                    "km": shift_km_with_return,
+                    "stop_count": len(chunk),
+                    "eta_start": chunk[0]["eta_time"],
+                    "eta_end": chunk[-1]["eta_time"],
+                    "google_maps_url": build_google_maps_leg_url(chunk_origin_coord, chunk),
+                    "stops": chunk,
+                }
+            )
+            last_s = chunk[-1]
+            chunk_origin_coord = f"{last_s['lat']:.6f},{last_s['lng']:.6f}"
+            chunk_origin_label = last_s["address_raw"]
 
     return {
         "origin": {
@@ -447,18 +629,22 @@ def build_optimized_route(
             "lat": origin_lat,
             "lng": origin_lng,
         },
-        "suggested_departure": suggested_departure,
-        "estimated_end_time": estimated_end_time,
-        "estimated_return_time": estimated_return_time,
-        "return_km": return_km,
-        "return_drive_minutes": return_drive_min,
+        "routing_provider": routing_provider,
+        "shift_count": len(shifts_raw),
+        "suggested_departure": first_departure or "09:00",
+        "estimated_end_time": enriched_stops[-1]["eta_time"] if enriched_stops else "09:00",
+        "estimated_return_time": last_return or "09:00",
+        "return_km": last_return_km,
+        "return_drive_minutes": last_return_min,
         "total_stops": len(enriched_stops),
         "approx_count": len(approx_stops),
         "approx_stops": approx_stops,
         "unlocated_count": len(unlocated),
         "unlocated_stops": unlocated,
-        "total_km": round(total_km, 1),
-        "estimated_minutes": est_minutes,
+        "total_km": round(total_km_all, 1),
+        "estimated_minutes": total_active_minutes,
+        "estimated_duration_label": _fmt_duration(total_active_minutes),
+        "geometries": route_geometries,
         "ordered_stops": enriched_stops,
         "legs": legs,
     }

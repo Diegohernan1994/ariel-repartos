@@ -1268,9 +1268,17 @@
           subEl.textContent = 'Salida y regreso estimado al punto de partida';
           return;
         }
-        titleEl.textContent = `Salida ${rs.suggested_departure} hs · Regreso ${rs.estimated_return_time} hs`;
-        const shortOrigin = String(rs.origin_address || 'base').split(',')[0];
-        subEl.textContent = `Regreso aprox. a ${shortOrigin} (+${rs.return_km} km vuelta · ${rs.return_drive_minutes} min)`;
+        const shifts = Array.isArray(rs.shifts) ? rs.shifts : [];
+        if (shifts.length > 1) {
+          titleEl.textContent = `${shifts.length} salidas · ${rs.estimated_duration_label || ''} reales`;
+          subEl.textContent = shifts
+            .map((sh, i) => `S${i + 1}: ${sh.departure_time}–${sh.return_time} (${sh.duration_label})`)
+            .join(' · ');
+        } else {
+          titleEl.textContent = `Salida ${rs.suggested_departure} hs · Regreso ${rs.estimated_return_time} hs`;
+          const shortOrigin = String(rs.origin_address || 'base').split(',')[0];
+          subEl.textContent = `Duración real: ${rs.estimated_duration_label || ''} · Regreso a ${shortOrigin}`;
+        }
       }
 
       async function loadDeliveries() {
@@ -1805,15 +1813,24 @@
         if (!route) return;
         const summaryEl = document.getElementById('route-summary-text');
         state.route = route;
+        const provLabel = route.routing_provider === 'osrm' ? 'Calles reales (OSRM)' : 'Estimado urbano';
         summaryEl.innerHTML =
-          `Salida: <strong>${esc(route.origin.address)}</strong> · Hora salida aprox: <strong>${esc(route.suggested_departure)} hs</strong> · Regreso aprox: <strong>${esc(route.estimated_return_time)} hs</strong> (+${route.return_km} km vuelta) · ${route.total_stops} parada(s) · ~${route.total_km} km`;
+          `Salida desde <strong>${esc(route.origin.address)}</strong> · <strong>${route.shift_count || 1} salida(s)</strong> · Duración real en calle: <strong>${esc(route.estimated_duration_label || '')}</strong> · ${route.total_stops} parada(s) · ~${route.total_km} km (${provLabel})`;
         renderScheduleSummary({
           has_route: route.total_stops > 0,
           origin_address: route.origin.address,
+          shift_count: route.shift_count,
           suggested_departure: route.suggested_departure,
           estimated_return_time: route.estimated_return_time,
+          estimated_duration_label: route.estimated_duration_label,
           return_km: route.return_km,
           return_drive_minutes: route.return_drive_minutes,
+          shifts: (route.legs || []).map((leg) => ({
+            label: leg.label,
+            departure_time: leg.departure_time,
+            return_time: leg.return_time,
+            duration_label: leg.duration_label,
+          })),
         });
 
         const approxBox = document.getElementById('route-approx-alert');
@@ -1832,25 +1849,33 @@
           unloc.classList.add('hidden');
         }
 
+        const shiftColors = ['#1976d2', '#0f766e', '#7c3aed', '#b45309'];
         const legsBox = document.getElementById('route-legs');
         if (!route.legs.length) {
           legsBox.innerHTML = '<div class="crm-card"><div class="crm-sub">No hay entregas pendientes ubicadas para armar un recorrido.</div></div>';
         } else {
-          legsBox.innerHTML = route.legs.map((leg) => `
-            <div class="leg-card">
-              <div>
-                <div class="crm-title">${esc(leg.label)}</div>
-                <div class="crm-sub">Salida: ${esc(leg.origin_label)} · ${leg.stop_count} parada(s) · Aprox. ${esc(leg.eta_start)} a ${esc(leg.eta_end)} hs</div>
+          legsBox.innerHTML = route.legs.map((leg) => {
+            const c = shiftColors[((leg.shift_number || 1) - 1) % shiftColors.length];
+            return `
+              <div class="leg-card" style="border-left:4px solid ${c};">
+                <div>
+                  <div class="crm-title">${esc(leg.label)}</div>
+                  <div class="crm-sub">
+                    <strong>Salir ${esc(leg.departure_time)} hs</strong> → Regreso a base <strong>${esc(leg.return_time)} hs</strong> ·
+                    Duración: <strong>${esc(leg.duration_label || '')}</strong> · ${leg.km || 0} km · ${leg.stop_count} parada(s)
+                  </div>
+                </div>
+                <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
+                  Abrir en Google Maps
+                </a>
               </div>
-              <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
-                Abrir en Google Maps
-              </a>
-            </div>
-          `).join('');
+            `;
+          }).join('');
         }
 
         const stopsBox = document.getElementById('route-stops-list');
         stopsBox.innerHTML = route.ordered_stops.map((s) => {
+          const shiftColor = shiftColors[((s.shift_number || 1) - 1) % shiftColors.length];
           const etaBadge = s.eta_status === 'tarde'
             ? `<span class="pill pill-red">Llegada aprox: ${esc(s.eta_time)} hs (fuera de franja)</span>`
             : (s.eta_status === 'espera'
@@ -1864,10 +1889,10 @@
             <div class="crm-card ${s.is_approx ? 'is-priority' : ''}">
               <div class="crm-row">
                 <div class="crm-person">
-                  <span class="avatar-circle" style="${s.is_approx ? 'background:#d97706;' : ''}">${s.route_order}</span>
+                  <span class="avatar-circle" style="background:${s.is_approx ? '#d97706' : shiftColor};">${s.route_order}</span>
                   <div>
-                    <div class="crm-title">${esc(s.address_raw)} · ${esc(s.locality)}</div>
-                    <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km (~${s.drive_minutes} min)${stopWa ? ` · <a href="${stopWa}" target="_blank" rel="noopener" style="color:#15803d; font-weight:600; text-decoration:underline;">WhatsApp ${esc(s.customer_phone)}</a>` : ''}</div>
+                    <div class="crm-title">${route.shift_count > 1 ? `Salida ${s.shift_number} · ` : ''}${esc(s.address_raw)} · ${esc(s.locality)}</div>
+                    <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km (~${s.drive_minutes} min de manejo)${stopWa ? ` · <a href="${stopWa}" target="_blank" rel="noopener" style="color:#15803d; font-weight:600; text-decoration:underline;">WhatsApp ${esc(s.customer_phone)}</a>` : ''}</div>
                     <div class="pill-row">
                       ${etaBadge}
                       ${s.is_approx ? '<span class="pill pill-amber">Solo dirección más cercana — verificar altura</span>' : ''}
@@ -1885,17 +1910,32 @@
 
         ensureMap(route.origin.lat, route.origin.lng);
         state.mapLayer.clearLayers();
-        const latlngs = [[route.origin.lat, route.origin.lng]];
+        const allBoundsPts = [[route.origin.lat, route.origin.lng]];
         L.circleMarker([route.origin.lat, route.origin.lng], {
           radius: 8,
           color: '#111827',
           fillColor: '#111827',
           fillOpacity: 1,
-        }).bindPopup(`<strong>Base de salida (${esc(route.suggested_departure)} hs)</strong><br>${esc(route.origin.address)}`).addTo(state.mapLayer);
+        }).bindPopup(`<strong>Base de salida</strong><br>${esc(route.origin.address)}`).addTo(state.mapLayer);
+
+        // Dibujar trazado real por calles (OSRM) por cada salida, o fallback a línea directa
+        if (Array.isArray(route.geometries) && route.geometries.length) {
+          route.geometries.forEach((geom, idx) => {
+            const color = shiftColors[idx % shiftColors.length];
+            L.polyline(geom, { color, weight: 4, opacity: 0.85 }).addTo(state.mapLayer);
+            geom.forEach((pt) => allBoundsPts.push(pt));
+          });
+        } else {
+          const fallbackPts = [[route.origin.lat, route.origin.lng]];
+          route.ordered_stops.forEach((s) => fallbackPts.push([s.lat, s.lng]));
+          if (fallbackPts.length > 1) {
+            L.polyline(fallbackPts, { color: '#1976d2', weight: 3.5, opacity: 0.85 }).addTo(state.mapLayer);
+          }
+        }
 
         route.ordered_stops.forEach((s) => {
-          latlngs.push([s.lat, s.lng]);
-          const pinBg = s.is_approx ? '#d97706' : '#1976d2';
+          allBoundsPts.push([s.lat, s.lng]);
+          const pinBg = s.is_approx ? '#d97706' : shiftColors[((s.shift_number || 1) - 1) % shiftColors.length];
           const icon = L.divIcon({
             className: 'custom-pin',
             html: `<div style="background:${pinBg};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${s.route_order}</div>`,
@@ -1904,13 +1944,12 @@
           });
           const approxNote = s.is_approx ? '<br><em>Solo dirección más cercana</em>' : '';
           L.marker([s.lat, s.lng], { icon })
-            .bindPopup(`<strong>#${s.route_order} ${esc(s.address_raw)}</strong><br>Llegada aprox: ${esc(s.eta_time)} hs<br>${esc(s.slot_label)}${approxNote}`)
+            .bindPopup(`<strong>#${s.route_order} ${esc(s.address_raw)}</strong><br>Salida ${s.shift_number || 1} · Llegada aprox: ${esc(s.eta_time)} hs<br>${esc(s.slot_label)}${approxNote}`)
             .addTo(state.mapLayer);
         });
 
-        if (latlngs.length > 1) {
-          L.polyline(latlngs, { color: '#1976d2', weight: 3.5, opacity: 0.85 }).addTo(state.mapLayer);
-          state.map.fitBounds(latlngs, { padding: [30, 30] });
+        if (allBoundsPts.length > 1) {
+          state.map.fitBounds(allBoundsPts, { padding: [30, 30] });
         } else {
           state.map.setView([route.origin.lat, route.origin.lng], 13);
         }
