@@ -1894,7 +1894,7 @@
         const stopsBox = document.getElementById('route-stops-list');
         const baseShort = String((route.base && route.base.address) || route.origin.address || 'Misswapas').split(',')[0];
         const baseUrl = route.base && route.base.lat != null
-          ? `https://www.google.com/maps/search/?api=1&query=${route.base.lat},${route.base.lng}`
+          ? `https://www.google.com/maps/dir/?api=1&destination=${route.base.lat},${route.base.lng}&travelmode=driving&dir_action=navigate`
           : '';
         const legByShift = {};
         (route.legs || []).forEach((leg) => {

@@ -434,8 +434,9 @@ def build_google_maps_leg_url(
     origin_coord: str,
     stops: list[dict],
     return_destination_coord: str = "",
+    for_navigation: bool = False,
 ) -> str:
-    """Build a direct Google Maps navigation URL (up to 9 waypoints + 1 destination, optionally returning to base)."""
+    """Build a direct Google Maps URL. When for_navigation=True, omits origin and sets dir_action=navigate so Google Maps shows 'Iniciar'."""
     if not stops:
         return ""
     coords = [f"{s['lat']:.6f},{s['lng']:.6f}" for s in stops]
@@ -447,10 +448,13 @@ def build_google_maps_leg_url(
         waypoints = coords[:-1]
     params = {
         "api": "1",
-        "origin": origin_coord,
         "destination": destination,
         "travelmode": "driving",
     }
+    if not for_navigation and origin_coord:
+        params["origin"] = origin_coord
+    if for_navigation:
+        params["dir_action"] = "navigate"
     if waypoints:
         params["waypoints"] = "|".join(waypoints)
     return "https://www.google.com/maps/dir/?" + urllib.parse.urlencode(params, safe=",|")
@@ -632,7 +636,7 @@ def build_optimized_route(
             enriched["is_approx"] = (stop.get("geocode_status") == "approx")
             enriched["slot_label"] = SLOT_LABELS.get(stop.get("time_slot") or "cualquiera", "Sin horario fijo")
             enriched["maps_single_url"] = (
-                f"https://www.google.com/maps/search/?api=1&query={stop['lat']:.6f},{stop['lng']:.6f}"
+                f"https://www.google.com/maps/dir/?api=1&destination={stop['lat']:.6f},{stop['lng']:.6f}&travelmode=driving&dir_action=navigate"
             )
             shift_enriched.append(enriched)
             enriched_stops.append(enriched)
@@ -686,6 +690,7 @@ def build_optimized_route(
                         chunk_origin_coord,
                         chunk,
                         return_destination_coord=base_coord if is_last_chunk else "",
+                        for_navigation=True,
                     ),
                     "stops": chunk,
                 }
