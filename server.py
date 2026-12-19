@@ -96,6 +96,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
             items = list_deliveries(date_str)
             pending_count = sum(1 for d in items if d["status"] in ("pendiente", "en_camino"))
             delivered_count = sum(1 for d in items if d["status"] == "entregado")
+            cancelled_count = sum(1 for d in items if d["status"] == "cancelado")
             to_collect = sum(
                 int(d.get("amount_ars") or 0)
                 for d in items
@@ -134,6 +135,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
                         "total": len(items),
                         "pending": pending_count,
                         "delivered": delivered_count,
+                        "cancelled": cancelled_count,
                         "to_collect_ars": to_collect,
                     },
                     "route_summary": route_summary,

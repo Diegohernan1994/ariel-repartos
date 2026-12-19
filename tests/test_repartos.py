@@ -126,10 +126,22 @@ class TestArielRepartos(unittest.TestCase):
                 "status": "pendiente",
             }
         )
+        db.create_delivery(
+            {
+                "delivery_date": "2026-12-15",
+                "address_raw": "Av. Vélez Sarsfield 900",
+                "customer_name": "Pedro",
+                "facebook_profile": "Perfil Principal",
+                "amount_ars": 30000,
+                "payment_status": "pagado",
+                "status": "cancelado",
+            }
+        )
 
         all_hist = db.list_deliveries_history()
-        self.assertEqual(all_hist["summary"]["total"], 2)
+        self.assertEqual(all_hist["summary"]["total"], 3)
         self.assertEqual(all_hist["summary"]["delivered"], 1)
+        self.assertEqual(all_hist["summary"]["cancelled"], 1)
         self.assertEqual(all_hist["summary"]["collected_ars"], 25000)
         self.assertEqual(all_hist["summary"]["pending_ars"], 18000)
 

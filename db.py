@@ -257,10 +257,11 @@ def list_deliveries_history(
 
     delivered = sum(1 for d in items if d["status"] == "entregado")
     pending = sum(1 for d in items if d["status"] in ("pendiente", "en_camino"))
+    cancelled = sum(1 for d in items if d["status"] == "cancelado")
     collected_ars = sum(
         int(d.get("amount_ars") or 0)
         for d in items
-        if d["status"] == "entregado" or d.get("payment_status") == "pagado"
+        if d["status"] != "cancelado" and (d["status"] == "entregado" or d.get("payment_status") == "pagado")
     )
     pending_ars = sum(
         int(d.get("amount_ars") or 0)
@@ -270,6 +271,8 @@ def list_deliveries_history(
 
     by_profile: dict[str, dict] = {}
     for d in items:
+        if d["status"] == "cancelado":
+            continue
         prof = d.get("facebook_profile") or "Sin perfil"
         bucket = by_profile.setdefault(prof, {"profile": prof, "total": 0, "delivered": 0, "amount_ars": 0})
         bucket["total"] += 1
@@ -289,6 +292,7 @@ def list_deliveries_history(
             "total": len(items),
             "delivered": delivered,
             "pending": pending,
+            "cancelled": cancelled,
             "collected_ars": collected_ars,
             "pending_ars": pending_ars,
         },
@@ -401,7 +405,9 @@ def delete_delivery(delivery_id: int) -> bool:
 
 def _scope_sql(scope: str) -> str:
     if scope == "done":
-        return "AND status IN ('entregado', 'cancelado')"
+        return "AND status = 'entregado'"
+    if scope == "cancelled":
+        return "AND status = 'cancelado'"
     if scope == "pending":
         return "AND status IN ('pendiente', 'en_camino')"
     return ""
