@@ -2409,6 +2409,7 @@
       const dismissInstallBtn = document.getElementById('btn-dismiss-install');
       const INSTALLED_KEY = 'ariel_repartos_pwa_installed';
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isMobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
       const isStandalone =
         window.matchMedia('(display-mode: standalone)').matches ||
         window.matchMedia('(display-mode: window-controls-overlay)').matches ||
@@ -2439,7 +2440,6 @@
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
-        // Si el navegador volvió a ofrecer instalación es porque no está instalada (o fue desinstalada)
         if (!isStandalone) {
           try { localStorage.removeItem(INSTALLED_KEY); } catch {}
           showInstallBar();
@@ -2452,7 +2452,8 @@
         hideInstallBar();
       });
 
-      if (isIos && !isAlreadyInstalled()) {
+      // En móvil mostrar siempre la barra si todavía no está instalada como app
+      if (isMobile && !isAlreadyInstalled()) {
         showInstallBar();
       }
 
@@ -2469,6 +2470,8 @@
           }
         } else if (isIos) {
           alert('Para instalar en iPhone: tocá el botón Compartir (cuadrado con flecha arriba) y elegí "Agregar a inicio".');
+        } else {
+          alert('Para instalar en tu celular:\n1) Si abriste el link desde WhatsApp, tocá los 3 puntos (⋮) y elegí "Abrir en Chrome".\n2) En Chrome tocá el menú (⋮) arriba a la derecha y elegí "Instalar aplicación" o "Agregar a la pantalla principal".');
         }
       });
 
