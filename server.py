@@ -7,7 +7,10 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from db import (
+    archive_deliveries_for_date,
+    clear_route_order,
     create_delivery,
+    delete_deliveries_for_date,
     delete_delivery,
     get_delivery,
     get_settings,
@@ -267,6 +270,26 @@ class RepartosHandler(BaseHTTPRequestHandler):
             deliveries = list_deliveries(date_str)
             route = build_optimized_route(deliveries, settings, persist_order=True)
             self._send_json({"date": date_str, "route": route})
+            return
+
+        if path == "/api/route/clear":
+            date_str = (body.get("date") or today_cordoba()).strip()
+            count = clear_route_order(date_str)
+            self._send_json({"ok": True, "date": date_str, "updated_count": count})
+            return
+
+        if path == "/api/deliveries/archive":
+            date_str = (body.get("date") or today_cordoba()).strip()
+            scope = (body.get("scope") or "all").strip()
+            count = archive_deliveries_for_date(date_str, scope=scope)
+            self._send_json({"ok": True, "date": date_str, "scope": scope, "archived_count": count})
+            return
+
+        if path == "/api/deliveries/clear":
+            date_str = (body.get("date") or today_cordoba()).strip()
+            scope = (body.get("scope") or "all").strip()
+            count = delete_deliveries_for_date(date_str, scope=scope)
+            self._send_json({"ok": True, "date": date_str, "scope": scope, "deleted_count": count})
             return
 
         m_geo = re.match(r"^/api/deliveries/(\d+)/geocode$", path)

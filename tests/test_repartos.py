@@ -137,6 +137,42 @@ class TestArielRepartos(unittest.TestCase):
         self.assertEqual(by_search["summary"]["total"], 1)
         self.assertEqual(by_search["deliveries"][0]["customer_name"], "Lucía")
 
+    def test_archive_clear_route_and_delete_day(self):
+        d1 = db.create_delivery(
+            {
+                "delivery_date": "2026-12-19",
+                "address_raw": "Av. Colón 100",
+                "status": "entregado",
+                "route_order": 1,
+            }
+        )
+        d2 = db.create_delivery(
+            {
+                "delivery_date": "2026-12-19",
+                "address_raw": "Av. Colón 200",
+                "status": "pendiente",
+                "route_order": 2,
+            }
+        )
+        # Clear route order keeps both active
+        self.assertEqual(db.clear_route_order("2026-12-19"), 2)
+        active = db.list_deliveries("2026-12-19")
+        self.assertEqual(len(active), 2)
+        self.assertTrue(all(x["route_order"] == 0 for x in active))
+
+        # Archive only completed keeps pending visible in Dashboard, both stay in History
+        self.assertEqual(db.archive_deliveries_for_date("2026-12-19", scope="done"), 1)
+        self.assertEqual(len(db.list_deliveries("2026-12-19")), 1)
+        self.assertEqual(db.list_deliveries_history(status="archivado")["summary"]["total"], 1)
+
+        # Delete remaining active pending
+        self.assertEqual(db.delete_deliveries_for_date("2026-12-19", scope="all"), 1)
+        self.assertEqual(len(db.list_deliveries("2026-12-19")), 0)
+        # Archived delivery still preserved in History
+        self.assertEqual(db.list_deliveries_history(status="archivado")["summary"]["total"], 1)
+        self.assertEqual(db.list_deliveries_history(status="archivado")["deliveries"][0]["id"], d1["id"])
+        self.assertIsNone(db.get_delivery(d2["id"]))
+
 
 if __name__ == "__main__":
     unittest.main()

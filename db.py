@@ -87,12 +87,16 @@ def init_db() -> None:
                 notes TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pendiente',
                 route_order INTEGER NOT NULL DEFAULT 0,
+                archived INTEGER NOT NULL DEFAULT 0,
                 source TEXT NOT NULL DEFAULT 'web',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
             """
         )
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(deliveries)").fetchall()}
+        if "archived" not in cols:
+            conn.execute("ALTER TABLE deliveries ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_deliveries_date ON deliveries(delivery_date, status)"
         )
@@ -194,7 +198,7 @@ def list_deliveries(delivery_date: str = "") -> list[dict]:
         rows = conn.execute(
             """
             SELECT * FROM deliveries
-            WHERE delivery_date = ?
+            WHERE delivery_date = ? AND COALESCE(archived, 0) = 0
             ORDER BY
                 CASE WHEN status IN ('pendiente', 'en_camino') THEN 0 ELSE 1 END,
                 CASE WHEN route_order > 0 THEN 0 ELSE 1 END,
@@ -225,8 +229,11 @@ def list_deliveries_history(
         where.append("delivery_date <= ?")
         params.append(date_to.strip())
     if status and status != "all":
-        where.append("status = ?")
-        params.append(status.strip())
+        if status == "archivado":
+            where.append("COALESCE(archived, 0) = 1")
+        else:
+            where.append("status = ?")
+            params.append(status.strip())
     if facebook_profile and facebook_profile != "all":
         where.append("LOWER(facebook_profile) = LOWER(?)")
         params.append(facebook_profile.strip())
@@ -361,11 +368,12 @@ def update_delivery(delivery_id: int, patch: dict) -> dict | None:
         "notes",
         "status",
         "route_order",
+        "archived",
     }
     updates = {}
     for k, v in patch.items():
         if k in allowed:
-            if k in ("amount_ars", "route_order"):
+            if k in ("amount_ars", "route_order", "archived"):
                 updates[k] = int(v or 0)
             elif k in ("lat", "lng"):
                 updates[k] = float(v) if v is not None and v != "" else None
@@ -389,6 +397,63 @@ def delete_delivery(delivery_id: int) -> bool:
         cur = conn.execute("DELETE FROM deliveries WHERE id = ?", (delivery_id,))
         conn.commit()
         return cur.rowcount > 0
+
+
+def _scope_sql(scope: str) -> str:
+    if scope == "done":
+        return "AND status IN ('entregado', 'cancelado')"
+    if scope == "pending":
+        return "AND status IN ('pendiente', 'en_camino')"
+    return ""
+
+
+def archive_deliveries_for_date(delivery_date: str, scope: str = "all") -> int:
+    init_db()
+    target_date = (delivery_date or today_cordoba()).strip()
+    extra = _scope_sql(scope)
+    with get_conn() as conn:
+        cur = conn.execute(
+            f"""
+            UPDATE deliveries
+            SET archived = 1, route_order = 0, updated_at = ?
+            WHERE delivery_date = ? AND COALESCE(archived, 0) = 0 {extra}
+            """,
+            (now_iso(), target_date),
+        )
+        conn.commit()
+        return cur.rowcount
+
+
+def clear_route_order(delivery_date: str) -> int:
+    init_db()
+    target_date = (delivery_date or today_cordoba()).strip()
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            UPDATE deliveries
+            SET route_order = 0, updated_at = ?
+            WHERE delivery_date = ? AND COALESCE(archived, 0) = 0
+            """,
+            (now_iso(), target_date),
+        )
+        conn.commit()
+        return cur.rowcount
+
+
+def delete_deliveries_for_date(delivery_date: str, scope: str = "all") -> int:
+    init_db()
+    target_date = (delivery_date or today_cordoba()).strip()
+    extra = _scope_sql(scope)
+    with get_conn() as conn:
+        cur = conn.execute(
+            f"""
+            DELETE FROM deliveries
+            WHERE delivery_date = ? AND COALESCE(archived, 0) = 0 {extra}
+            """,
+            (target_date,),
+        )
+        conn.commit()
+        return cur.rowcount
 
 
 def get_cached_geocode(query_key: str) -> dict | None:

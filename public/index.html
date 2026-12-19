@@ -629,7 +629,8 @@
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" id="btn-open-manual" class="btn btn-outline">Nueva entrega</button>
-            <button type="button" id="btn-quick-optimize" class="btn btn-primary">Armar recorrido Google Maps</button>
+            <button type="button" id="btn-open-cleanup" class="btn btn-outline">Limpiar / Archivar</button>
+            <button type="button" id="btn-quick-optimize" class="btn btn-primary">Armar recorrido</button>
           </div>
         </div>
 
@@ -692,25 +693,31 @@
 
           <!-- COLUMNA 2: ENTREGAS PENDIENTES (ESTILO UPCOMING REMINDERS) -->
           <div>
-            <div class="col-header">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 01-3.46 0" />
-              </svg>
-              Entregas Pendientes
-              <span class="col-count" id="col-pending-count">0</span>
+            <div class="col-header" style="justify-content:space-between;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 01-3.46 0" />
+                </svg>
+                Entregas Pendientes
+                <span class="col-count" id="col-pending-count">0</span>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-clean-pending">Limpiar</button>
             </div>
             <div id="col-pending-list"></div>
           </div>
 
           <!-- COLUMNA 3: ENTREGADAS / PERFILES FB (ESTILO STAY IN TOUCH) -->
           <div>
-            <div class="col-header">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M20 6L9 17l-5-5" />
-              </svg>
-              Entregadas &amp; Perfiles FB
-              <span class="col-count" id="col-done-count">0</span>
+            <div class="col-header" style="justify-content:space-between;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+                Entregadas &amp; Perfiles FB
+                <span class="col-count" id="col-done-count">0</span>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-archive-done">Archivar</button>
             </div>
             <div id="col-done-list"></div>
           </div>
@@ -724,7 +731,11 @@
             <h1 class="page-title">Recorrido Google Maps</h1>
             <p class="page-sub" id="route-summary-text">Ordena primero por horario de entrega y luego por cercanía en Córdoba.</p>
           </div>
-          <button type="button" id="btn-optimize-route" class="btn btn-primary">Calcular recorrido ahora</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-clear-route" class="btn btn-outline">Limpiar recorrido</button>
+            <button type="button" id="btn-archive-day-route" class="btn btn-outline">Archivar día</button>
+            <button type="button" id="btn-optimize-route" class="btn btn-primary">Calcular recorrido ahora</button>
+          </div>
         </div>
 
         <div id="route-legs"></div>
@@ -766,6 +777,7 @@
                 <option value="pendiente">Pendientes</option>
                 <option value="en_camino">En camino</option>
                 <option value="cancelado">Cancelados</option>
+                <option value="archivado">Archivados</option>
               </select>
             </div>
             <div class="field">
@@ -843,6 +855,31 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- MODAL LIMPIAR / ARCHIVAR -->
+  <div id="cleanup-modal" class="modal-overlay hidden">
+    <div class="modal-box" style="width:min(460px, 100%);">
+      <div class="modal-head">
+        <h3>Limpiar o Archivar día</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-close-cleanup">Cerrar</button>
+      </div>
+      <p class="crm-sub" style="margin:0 0 12px;">Elegí qué querés hacer con las entregas de la fecha <strong id="cleanup-date-label"></strong>.</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" class="btn btn-outline" id="act-archive-done" style="justify-content:flex-start;">
+          Archivar entregadas (quedan en Historial)
+        </button>
+        <button type="button" class="btn btn-primary" id="act-archive-all" style="justify-content:flex-start;">
+          Archivar todo el día y limpiar paneles (quedan en Historial)
+        </button>
+        <button type="button" class="btn btn-outline" id="act-clear-route" style="justify-content:flex-start;">
+          Limpiar solo el recorrido calculado (reinicia orden y mapa)
+        </button>
+        <button type="button" class="btn btn-outline" id="act-delete-all" style="justify-content:flex-start; color:#dc2626; border-color:#fecaca;">
+          Eliminar definitivamente todo el día (no va a Historial)
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL ALTA / EDICIÓN MANUAL -->
@@ -1648,6 +1685,95 @@
       document.getElementById('btn-optimize-route').addEventListener('click', optimizeRoute);
       document.getElementById('btn-quick-optimize').addEventListener('click', optimizeRoute);
 
+      // === LIMPIAR / ARCHIVAR RECORRIDO Y PANELES ===
+      const cleanupModal = document.getElementById('cleanup-modal');
+      function resetRouteView(message = 'Recorrido limpiado. Tocá Calcular recorrido ahora cuando quieras volver a armarlo.') {
+        state.route = null;
+        const summaryEl = document.getElementById('route-summary-text');
+        if (summaryEl) summaryEl.textContent = message;
+        const legsBox = document.getElementById('route-legs');
+        if (legsBox) legsBox.innerHTML = '';
+        const stopsBox = document.getElementById('route-stops-list');
+        if (stopsBox) stopsBox.innerHTML = '<div class="crm-card"><div class="crm-sub">Sin recorrido activo.</div></div>';
+        const unloc = document.getElementById('route-unlocated');
+        if (unloc) unloc.classList.add('hidden');
+        if (state.mapLayer) state.mapLayer.clearLayers();
+      }
+
+      function openCleanupModal() {
+        document.getElementById('cleanup-date-label').textContent = state.date;
+        cleanupModal.classList.remove('hidden');
+      }
+      function closeCleanupModal() {
+        cleanupModal.classList.add('hidden');
+      }
+
+      document.getElementById('btn-open-cleanup').addEventListener('click', openCleanupModal);
+      document.getElementById('btn-close-cleanup').addEventListener('click', closeCleanupModal);
+
+      async function runArchive(scope, label) {
+        try {
+          const res = await api('/api/deliveries/archive', {
+            method: 'POST',
+            body: JSON.stringify({ date: state.date, scope }),
+          });
+          closeCleanupModal();
+          if (scope === 'all') {
+            resetRouteView('Día archivado en Historial. Panel listo para nuevas entregas.');
+          }
+          setVoiceStatus(`Listo: se archivaron ${res.archived_count} entrega(s) (${label}) en el Historial.`, 'ok');
+          await loadDeliveries();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function runClearRoute() {
+        try {
+          await api('/api/route/clear', {
+            method: 'POST',
+            body: JSON.stringify({ date: state.date }),
+          });
+          closeCleanupModal();
+          resetRouteView();
+          setVoiceStatus('Recorrido calculado limpiado. Las entregas siguen en el Dashboard.', 'ok');
+          await loadDeliveries();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function runDeleteDay(scope, confirmMsg) {
+        if (!confirm(confirmMsg)) return;
+        try {
+          const res = await api('/api/deliveries/clear', {
+            method: 'POST',
+            body: JSON.stringify({ date: state.date, scope }),
+          });
+          closeCleanupModal();
+          if (scope === 'all') {
+            resetRouteView('Panel limpiado. Sin entregas cargadas para esta fecha.');
+          }
+          setVoiceStatus(`Se eliminaron ${res.deleted_count} entrega(s).`, 'ok');
+          await loadDeliveries();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      document.getElementById('act-archive-done').addEventListener('click', () => runArchive('done', 'entregadas'));
+      document.getElementById('act-archive-all').addEventListener('click', () => runArchive('all', 'todo el día'));
+      document.getElementById('act-clear-route').addEventListener('click', runClearRoute);
+      document.getElementById('act-delete-all').addEventListener('click', () =>
+        runDeleteDay('all', `¿Eliminar definitivamente TODAS las entregas del ${state.date}? Esto no se guarda en el Historial.`)
+      );
+      document.getElementById('btn-archive-done').addEventListener('click', () => runArchive('done', 'entregadas'));
+      document.getElementById('btn-clean-pending').addEventListener('click', () =>
+        runDeleteDay('pending', `¿Eliminar todas las entregas pendientes del ${state.date}?`)
+      );
+      document.getElementById('btn-clear-route').addEventListener('click', runClearRoute);
+      document.getElementById('btn-archive-day-route').addEventListener('click', () => runArchive('all', 'todo el día'));
+
       // === HISTORIAL ===
       let lastHistoryItems = [];
       async function loadHistory() {
@@ -1707,12 +1833,16 @@
                   <div class="crm-sub">${d.customer_name ? `Cliente: ${esc(d.customer_name)}` : ''} ${d.customer_phone ? `· ${esc(d.customer_phone)}` : ''}</div>
                   <div class="pill-row">
                     ${stBadge}
+                    ${d.archived ? '<span class="pill">Archivado</span>' : ''}
                     <span class="pill pill-blue">${esc(timeText)}</span>
                     ${d.amount_ars > 0 ? `<span class="pill">${fmtARS(d.amount_ars)} (${esc(d.payment_status)})</span>` : ''}
                     ${d.facebook_profile ? `<span class="pill">${esc(d.facebook_profile)}</span>` : ''}
                   </div>
                 </div>
                 <div class="card-actions-mini">
+                  ${d.archived
+                    ? `<button type="button" class="btn btn-outline btn-sm" data-hact="restore" data-id="${d.id}">Restaurar</button>`
+                    : ''}
                   ${d.status !== 'entregado'
                     ? `<button type="button" class="btn btn-primary btn-sm" data-hact="deliver" data-id="${d.id}">Entregado</button>`
                     : ''}
@@ -1748,8 +1878,10 @@
         const act = btn.dataset.hact;
         if (act === 'deliver') {
           await api('/api/deliveries/' + id, { method: 'PATCH', body: JSON.stringify({ status: 'entregado' }) });
+        } else if (act === 'restore') {
+          await api('/api/deliveries/' + id, { method: 'PATCH', body: JSON.stringify({ archived: 0, delivery_date: state.date }) });
         } else if (act === 'move_today') {
-          await api('/api/deliveries/' + id, { method: 'PATCH', body: JSON.stringify({ delivery_date: state.todayDate, status: 'pendiente', route_order: 0 }) });
+          await api('/api/deliveries/' + id, { method: 'PATCH', body: JSON.stringify({ delivery_date: state.todayDate, status: 'pendiente', route_order: 0, archived: 0 }) });
         }
         await Promise.all([loadHistory(), loadDeliveries()]);
       });
