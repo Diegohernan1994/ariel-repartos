@@ -97,6 +97,18 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 for d in items
                 if d["status"] in ("pendiente", "en_camino") and d.get("payment_status") != "pagado"
             )
+            settings = get_settings()
+            preview = build_optimized_route(items, settings, persist_order=False)
+            route_summary = {
+                "has_route": preview["total_stops"] > 0,
+                "origin_address": preview["origin"]["address"],
+                "suggested_departure": preview["suggested_departure"],
+                "estimated_end_time": preview["estimated_end_time"],
+                "estimated_return_time": preview["estimated_return_time"],
+                "return_km": preview["return_km"],
+                "return_drive_minutes": preview["return_drive_minutes"],
+                "total_km": preview["total_km"],
+            }
             self._send_json(
                 {
                     "date": date_str,
@@ -107,6 +119,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
                         "delivered": delivered_count,
                         "to_collect_ars": to_collect,
                     },
+                    "route_summary": route_summary,
                 }
             )
             return

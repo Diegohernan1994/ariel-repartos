@@ -424,8 +424,22 @@ def build_optimized_route(
         leg_origin_coord = f"{last_stop['lat']:.6f},{last_stop['lng']:.6f}"
         leg_origin_label = last_stop["address_raw"]
 
-    est_minutes = int(round((total_km / 24.0) * 60 + len(enriched_stops) * DWELL_MINUTES)) if enriched_stops else 0
+    return_km = 0.0
+    return_drive_min = 0
+    if enriched_stops:
+        last_stop = enriched_stops[-1]
+        return_km = round(haversine_km(last_stop["lat"], last_stop["lng"], origin_lat, origin_lng) * 1.28, 2)
+        return_drive_min = max(3, int(round((return_km / 24.0) * 60)))
+
+    est_minutes = (
+        int(round((total_km / 24.0) * 60 + len(enriched_stops) * DWELL_MINUTES + return_drive_min))
+        if enriched_stops
+        else 0
+    )
     estimated_end_time = _min_to_hhmm(cur_clock_min) if enriched_stops else suggested_departure
+    estimated_return_time = (
+        _min_to_hhmm(cur_clock_min + return_drive_min) if enriched_stops else suggested_departure
+    )
 
     return {
         "origin": {
@@ -435,6 +449,9 @@ def build_optimized_route(
         },
         "suggested_departure": suggested_departure,
         "estimated_end_time": estimated_end_time,
+        "estimated_return_time": estimated_return_time,
+        "return_km": return_km,
+        "return_drive_minutes": return_drive_min,
         "total_stops": len(enriched_stops),
         "approx_count": len(approx_stops),
         "approx_stops": approx_stops,

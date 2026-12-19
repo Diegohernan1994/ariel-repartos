@@ -693,6 +693,21 @@
                 </div>
               </div>
             </div>
+
+            <div class="crm-card">
+              <div class="crm-person">
+                <span class="avatar-circle avatar-indigo" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" />
+                  </svg>
+                </span>
+                <div>
+                  <div class="crm-title" id="stat-schedule">--:-- a --:--</div>
+                  <div class="crm-sub" id="stat-schedule-sub">Salida y regreso estimado al punto de partida</div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- COLUMNA 2: ENTREGAS PENDIENTES (ESTILO UPCOMING REMINDERS) -->
@@ -1098,6 +1113,20 @@
         }[slot] || 'Sin horario fijo';
       }
 
+      function renderScheduleSummary(rs) {
+        const titleEl = document.getElementById('stat-schedule');
+        const subEl = document.getElementById('stat-schedule-sub');
+        if (!titleEl || !subEl) return;
+        if (!rs || !rs.has_route) {
+          titleEl.textContent = '--:-- a --:--';
+          subEl.textContent = 'Salida y regreso estimado al punto de partida';
+          return;
+        }
+        titleEl.textContent = `Salida ${rs.suggested_departure} hs · Regreso ${rs.estimated_return_time} hs`;
+        const shortOrigin = String(rs.origin_address || 'base').split(',')[0];
+        subEl.textContent = `Regreso aprox. a ${shortOrigin} (+${rs.return_km} km vuelta · ${rs.return_drive_minutes} min)`;
+      }
+
       async function loadDeliveries() {
         const data = await api('/api/deliveries?date=' + encodeURIComponent(state.date));
         state.deliveries = data.deliveries || [];
@@ -1105,6 +1134,7 @@
         document.getElementById('stat-pending').textContent = data.summary.pending;
         document.getElementById('stat-delivered').textContent = data.summary.delivered;
         document.getElementById('stat-collect').textContent = fmtARS(data.summary.to_collect_ars);
+        renderScheduleSummary(data.route_summary);
         renderDeliveries();
       }
 
@@ -1639,7 +1669,15 @@
           const route = data.route;
           state.route = route;
           summaryEl.innerHTML =
-            `Salida: <strong>${esc(route.origin.address)}</strong> · Hora salida aprox: <strong>${esc(route.suggested_departure)} hs</strong> · Fin aprox: <strong>${esc(route.estimated_end_time)} hs</strong> · ${route.total_stops} parada(s) · ~${route.total_km} km`;
+            `Salida: <strong>${esc(route.origin.address)}</strong> · Hora salida aprox: <strong>${esc(route.suggested_departure)} hs</strong> · Regreso aprox: <strong>${esc(route.estimated_return_time)} hs</strong> (+${route.return_km} km vuelta) · ${route.total_stops} parada(s) · ~${route.total_km} km`;
+          renderScheduleSummary({
+            has_route: route.total_stops > 0,
+            origin_address: route.origin.address,
+            suggested_departure: route.suggested_departure,
+            estimated_return_time: route.estimated_return_time,
+            return_km: route.return_km,
+            return_drive_minutes: route.return_drive_minutes,
+          });
 
           const approxBox = document.getElementById('route-approx-alert');
           if (route.approx_count > 0 && approxBox) {
