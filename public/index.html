@@ -731,7 +731,11 @@
             <h1 class="page-title">Recorrido Google Maps</h1>
             <p class="page-sub" id="route-summary-text">Ordena primero por horario de entrega y luego por cercanía en Córdoba.</p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#374151; margin:0;">
+              Hora salida:
+              <input type="time" id="route-departure-time" style="width:118px; padding:6px 8px; font-size:12.5px;" title="Dejar vacío para calcular hora sugerida automática" />
+            </label>
             <button type="button" id="btn-clear-route" class="btn btn-outline">Limpiar recorrido</button>
             <button type="button" id="btn-archive-day-route" class="btn btn-outline">Archivar día</button>
             <button type="button" id="btn-optimize-route" class="btn btn-primary">Calcular recorrido ahora</button>
@@ -739,6 +743,7 @@
         </div>
 
         <div id="route-legs"></div>
+        <div id="route-approx-alert" class="status-line hidden" style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; margin-bottom:12px;"></div>
         <div id="route-unlocated" class="status-line err hidden" style="margin-bottom:12px;"></div>
 
         <div class="crm-card" style="padding:10px; margin-bottom:16px;">
@@ -1149,7 +1154,8 @@
                     ? '<span class="pill pill-green">Pagado</span>'
                     : (d.amount_ars > 0 ? `<span class="pill">Cobrar ${fmtARS(d.amount_ars)}</span>` : '')}
                   ${d.facebook_profile ? `<span class="pill">${esc(d.facebook_profile)}</span>` : ''}
-                  ${d.geocode_status !== 'ok' ? '<span class="pill pill-red">Revisar dirección</span>' : ''}
+                  ${d.geocode_status === 'approx' ? '<span class="pill pill-amber">Solo dirección más cercana</span>' : ''}
+                  ${d.geocode_status !== 'ok' && d.geocode_status !== 'approx' ? '<span class="pill pill-red">Revisar dirección</span>' : ''}
                 </div>
               </div>
             `;
@@ -1595,15 +1601,26 @@
       async function optimizeRoute() {
         switchTab('ruta');
         const summaryEl = document.getElementById('route-summary-text');
+        const depInput = document.getElementById('route-departure-time');
+        const manualDep = depInput ? depInput.value.trim() : '';
         summaryEl.textContent = 'Optimizando paradas por franja horaria y distancia...';
         try {
           const data = await api('/api/route/optimize', {
             method: 'POST',
-            body: JSON.stringify({ date: state.date }),
+            body: JSON.stringify({ date: state.date, departure_time: manualDep }),
           });
           const route = data.route;
           state.route = route;
-          summaryEl.textContent = `Salida: ${route.origin.address} | ${route.total_stops} parada(s) | ~${route.total_km} km | ~${route.estimated_minutes} min estimados.`;
+          summaryEl.innerHTML =
+            `Salida: <strong>${esc(route.origin.address)}</strong> · Hora salida aprox: <strong>${esc(route.suggested_departure)} hs</strong> · Fin aprox: <strong>${esc(route.estimated_end_time)} hs</strong> · ${route.total_stops} parada(s) · ~${route.total_km} km`;
+
+          const approxBox = document.getElementById('route-approx-alert');
+          if (route.approx_count > 0 && approxBox) {
+            approxBox.classList.remove('hidden');
+            approxBox.textContent = `Aviso: ${route.approx_count} entrega(s) se ubicaron con la dirección registrada más cercana (${route.approx_stops.map((a) => a.address_raw).join(', ')}). Verificar altura exacta al llegar.`;
+          } else if (approxBox) {
+            approxBox.classList.add('hidden');
+          }
 
           const unloc = document.getElementById('route-unlocated');
           if (route.unlocated_count > 0) {
@@ -1621,7 +1638,7 @@
               <div class="leg-card">
                 <div>
                   <div class="crm-title">${esc(leg.label)}</div>
-                  <div class="crm-sub">Salida: ${esc(leg.origin_label)} · ${leg.stop_count} parada(s)</div>
+                  <div class="crm-sub">Salida: ${esc(leg.origin_label)} · ${leg.stop_count} parada(s) · Aprox. ${esc(leg.eta_start)} a ${esc(leg.eta_end)} hs</div>
                 </div>
                 <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
                   Abrir en Google Maps
@@ -1631,20 +1648,31 @@
           }
 
           const stopsBox = document.getElementById('route-stops-list');
-          stopsBox.innerHTML = route.ordered_stops.map((s) => `
-            <div class="crm-card">
-              <div class="crm-row">
-                <div class="crm-person">
-                  <span class="avatar-circle">${s.route_order}</span>
-                  <div>
-                    <div class="crm-title">${esc(s.address_raw)} · ${esc(s.locality)}</div>
-                    <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km</div>
+          stopsBox.innerHTML = route.ordered_stops.map((s) => {
+            const etaBadge = s.eta_status === 'tarde'
+              ? `<span class="pill pill-red">Llegada aprox: ${esc(s.eta_time)} hs (fuera de franja)</span>`
+              : (s.eta_status === 'espera'
+                ? `<span class="pill pill-blue">Llegada aprox: ${esc(s.eta_time)} hs (espera ${s.wait_minutes} min)</span>`
+                : `<span class="pill pill-green">Llegada aprox: ${esc(s.eta_time)} hs</span>`);
+            return `
+              <div class="crm-card ${s.is_approx ? 'is-priority' : ''}">
+                <div class="crm-row">
+                  <div class="crm-person">
+                    <span class="avatar-circle" style="${s.is_approx ? 'background:#d97706;' : ''}">${s.route_order}</span>
+                    <div>
+                      <div class="crm-title">${esc(s.address_raw)} · ${esc(s.locality)}</div>
+                      <div class="crm-sub">${esc(s.slot_label)} ${(s.time_from || s.time_to) ? `(${esc(s.time_from)} - ${esc(s.time_to)})` : ''} · +${s.leg_km} km (~${s.drive_minutes} min)</div>
+                      <div class="pill-row">
+                        ${etaBadge}
+                        ${s.is_approx ? '<span class="pill pill-amber">Solo dirección más cercana — verificar altura</span>' : ''}
+                      </div>
+                    </div>
                   </div>
+                  <a href="${s.maps_single_url}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ir a esta parada</a>
                 </div>
-                <a href="${s.maps_single_url}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Ir a esta parada</a>
               </div>
-            </div>
-          `).join('') || '<div class="crm-card"><div class="crm-sub">Sin paradas ordenadas todavía.</div></div>';
+            `;
+          }).join('') || '<div class="crm-card"><div class="crm-sub">Sin paradas ordenadas todavía.</div></div>';
 
           ensureMap(route.origin.lat, route.origin.lng);
           state.mapLayer.clearLayers();
@@ -1654,18 +1682,20 @@
             color: '#111827',
             fillColor: '#111827',
             fillOpacity: 1,
-          }).bindPopup('<strong>Base de salida</strong><br>' + esc(route.origin.address)).addTo(state.mapLayer);
+          }).bindPopup(`<strong>Base de salida (${esc(route.suggested_departure)} hs)</strong><br>${esc(route.origin.address)}`).addTo(state.mapLayer);
 
           route.ordered_stops.forEach((s) => {
             latlngs.push([s.lat, s.lng]);
+            const pinBg = s.is_approx ? '#d97706' : '#1976d2';
             const icon = L.divIcon({
               className: 'custom-pin',
-              html: `<div style="background:#1976d2;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${s.route_order}</div>`,
+              html: `<div style="background:${pinBg};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);">${s.route_order}</div>`,
               iconSize: [26, 26],
               iconAnchor: [13, 13],
             });
+            const approxNote = s.is_approx ? '<br><em>Solo dirección más cercana</em>' : '';
             L.marker([s.lat, s.lng], { icon })
-              .bindPopup(`<strong>#${s.route_order} ${esc(s.address_raw)}</strong><br>${esc(s.slot_label)}`)
+              .bindPopup(`<strong>#${s.route_order} ${esc(s.address_raw)}</strong><br>Llegada aprox: ${esc(s.eta_time)} hs<br>${esc(s.slot_label)}${approxNote}`)
               .addTo(state.mapLayer);
           });
 
@@ -1697,6 +1727,8 @@
         if (stopsBox) stopsBox.innerHTML = '<div class="crm-card"><div class="crm-sub">Sin recorrido activo.</div></div>';
         const unloc = document.getElementById('route-unlocated');
         if (unloc) unloc.classList.add('hidden');
+        const approxBox = document.getElementById('route-approx-alert');
+        if (approxBox) approxBox.classList.add('hidden');
         if (state.mapLayer) state.mapLayer.clearLayers();
       }
 

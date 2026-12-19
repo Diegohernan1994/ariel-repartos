@@ -247,6 +247,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
         if path == "/api/route/optimize":
             settings = get_settings()
             date_str = (body.get("date") or today_cordoba()).strip()
+            departure_time = (body.get("departure_time") or "").strip()
             deliveries = list_deliveries(date_str)
             # Attempt geocoding for any pending unlocated stop first
             for d in deliveries:
@@ -256,7 +257,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
                         d.get("locality") or "Córdoba",
                         google_api_key=settings.get("google_maps_api_key") or "",
                     )
-                    if geo["status"] == "ok":
+                    if geo["status"] in ("ok", "approx") and geo["lat"] is not None:
                         update_delivery(
                             d["id"],
                             {
@@ -264,11 +265,16 @@ class RepartosHandler(BaseHTTPRequestHandler):
                                 "locality": geo["locality"],
                                 "lat": geo["lat"],
                                 "lng": geo["lng"],
-                                "geocode_status": "ok",
+                                "geocode_status": geo["status"],
                             },
                         )
             deliveries = list_deliveries(date_str)
-            route = build_optimized_route(deliveries, settings, persist_order=True)
+            route = build_optimized_route(
+                deliveries,
+                settings,
+                persist_order=True,
+                departure_time=departure_time,
+            )
             self._send_json({"date": date_str, "route": route})
             return
 

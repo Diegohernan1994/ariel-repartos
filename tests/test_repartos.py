@@ -173,6 +173,50 @@ class TestArielRepartos(unittest.TestCase):
         self.assertEqual(db.list_deliveries_history(status="archivado")["deliveries"][0]["id"], d1["id"])
         self.assertIsNone(db.get_delivery(d2["id"]))
 
+    def test_route_eta_departure_and_approx_flag(self):
+        from routing_service import _clean_street_prefix, _strip_house_number
+
+        self.assertEqual(_clean_street_prefix("Calle Bedoya 650"), "Bedoya 650")
+        self.assertEqual(_strip_house_number("Calle Bedoya 650 Piso 2"), "Bedoya")
+
+        settings = db.get_settings()
+        stops = [
+            db.create_delivery(
+                {
+                    "delivery_date": "2026-12-19",
+                    "address_raw": "Av. Hipólito Yrigoyen 325",
+                    "lat": -31.425,
+                    "lng": -64.187,
+                    "geocode_status": "ok",
+                    "time_from": "09:00",
+                    "time_to": "11:00",
+                    "time_slot": "manana",
+                }
+            ),
+            db.create_delivery(
+                {
+                    "delivery_date": "2026-12-19",
+                    "address_raw": "Calle Bedoya 650",
+                    "lat": -31.396,
+                    "lng": -64.179,
+                    "geocode_status": "approx",
+                    "time_from": "13:00",
+                    "time_to": "15:00",
+                    "time_slot": "siesta",
+                }
+            ),
+        ]
+        route = build_optimized_route(stops, settings, persist_order=False)
+        self.assertTrue(route["suggested_departure"].startswith("08:"))
+        self.assertEqual(route["ordered_stops"][0]["eta_time"], "09:00")
+        self.assertEqual(route["ordered_stops"][1]["eta_time"], "13:00")
+        self.assertEqual(route["approx_count"], 1)
+        self.assertTrue(route["ordered_stops"][1]["is_approx"])
+
+        route_manual = build_optimized_route(stops, settings, persist_order=False, departure_time="10:00")
+        self.assertEqual(route_manual["suggested_departure"], "10:00")
+        self.assertTrue(route_manual["ordered_stops"][0]["eta_time"] > "10:00")
+
 
 if __name__ == "__main__":
     unittest.main()
