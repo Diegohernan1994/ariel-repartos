@@ -2413,11 +2413,18 @@
       const dismissInstallBtn = document.getElementById('btn-dismiss-install');
       const INSTALLED_KEY = 'ariel_repartos_pwa_installed';
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      const isMobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
+      const isAndroid = /android/i.test(navigator.userAgent);
+      const isMobile = isAndroid || isIos || /mobile/i.test(navigator.userAgent);
+      const isTwaApp = document.referrer && document.referrer.startsWith('android-app://');
       const isStandalone =
+        isTwaApp ||
         window.matchMedia('(display-mode: standalone)').matches ||
         window.matchMedia('(display-mode: window-controls-overlay)').matches ||
         window.navigator.standalone === true;
+
+      if (isAndroid && installBtn) {
+        installBtn.textContent = 'Descargar App Android';
+      }
 
       if (isStandalone) {
         try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
@@ -2464,6 +2471,11 @@
       dismissInstallBtn?.addEventListener('click', hideInstallBar);
 
       installBtn?.addEventListener('click', async () => {
+        if (isAndroid) {
+          // Descarga directa en 1 clic del APK firmado de Android
+          window.location.href = '/ariel-repartos.apk';
+          return;
+        }
         if (deferredInstallPrompt) {
           deferredInstallPrompt.prompt();
           const choice = await deferredInstallPrompt.userChoice.catch(() => null);
@@ -2474,8 +2486,6 @@
           }
         } else if (isIos) {
           alert('Para instalar en iPhone: tocá el botón Compartir (cuadrado con flecha arriba) y elegí "Agregar a inicio".');
-        } else {
-          alert('Para instalar en tu celular:\n1) Si abriste el link desde WhatsApp, tocá los 3 puntos (⋮) y elegí "Abrir en Chrome".\n2) En Chrome tocá el menú (⋮) arriba a la derecha y elegí "Instalar aplicación" o "Agregar a la pantalla principal".');
         }
       });
 

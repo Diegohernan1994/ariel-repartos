@@ -5,3 +5,7 @@ data/
 *.sqlite3-wal
 *.sqlite3-shm
 .env
+pwabuilder-pkg.zip
+*.keystore
+*.aab
+signing-key-info.txt

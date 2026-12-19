@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.gdtwo.arielrepartos",
+        "sha256_cert_fingerprints": ["6C:82:F7:1E:A5:44:3A:A0:DC:8F:22:E9:71:F1:07:42:05:0B:A0:0D:4C:B0:6E:5C:C0:1E:E4:A9:95:68:94:0E"]
+      }
+    }]
