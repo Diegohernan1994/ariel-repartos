@@ -216,9 +216,9 @@ def build_google_maps_leg_url(origin_coord: str, stops: list[dict]) -> str:
 
 
 def build_optimized_route(deliveries: list[dict], settings: dict, persist_order: bool = True) -> dict:
-    origin_lat = float(settings.get("origin_lat") or -31.4166867)
-    origin_lng = float(settings.get("origin_lng") or -64.1834193)
-    origin_address = settings.get("origin_address") or "Plaza San Martín, Córdoba, Argentina"
+    origin_lat = float(settings.get("origin_lat") or -31.4626313)
+    origin_lng = float(settings.get("origin_lng") or -64.1537029)
+    origin_address = settings.get("origin_address") or "Misswapas, Córdoba, Argentina"
 
     active = [d for d in deliveries if d.get("status") in ("pendiente", "en_camino")]
     located = [d for d in active if d.get("lat") is not None and d.get("lng") is not None]

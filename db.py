@@ -9,9 +9,9 @@ TZ = ZoneInfo("America/Argentina/Cordoba")
 
 DEFAULT_SETTINGS = {
     "business_name": "Ariel Repartos",
-    "origin_address": "Plaza San Martín, Córdoba, Argentina",
-    "origin_lat": -31.4166867,
-    "origin_lng": -64.1834193,
+    "origin_address": "Misswapas, Córdoba, Argentina",
+    "origin_lat": -31.4626313,
+    "origin_lng": -64.1537029,
     "google_maps_api_key": "",
     "ai_provider": "gemini",
     "ai_api_key": "",
@@ -115,6 +115,26 @@ def init_db() -> None:
                 conn.execute(
                     "INSERT INTO settings (key, value) VALUES (?, ?)",
                     (key, json.dumps(default_val, ensure_ascii=False)),
+                )
+        # Update legacy default Plaza San Martín origin to Misswapas exact location
+        orig_row = conn.execute("SELECT value FROM settings WHERE key = 'origin_address'").fetchone()
+        if orig_row:
+            try:
+                orig_val = json.loads(orig_row["value"])
+            except Exception:
+                orig_val = orig_row["value"]
+            if orig_val == "Plaza San Martín, Córdoba, Argentina":
+                conn.execute(
+                    "UPDATE settings SET value = ? WHERE key = 'origin_address'",
+                    (json.dumps("Misswapas, Córdoba, Argentina", ensure_ascii=False),),
+                )
+                conn.execute(
+                    "UPDATE settings SET value = ? WHERE key = 'origin_lat'",
+                    (json.dumps(-31.4626313),),
+                )
+                conn.execute(
+                    "UPDATE settings SET value = ? WHERE key = 'origin_lng'",
+                    (json.dumps(-64.1537029),),
                 )
         conn.commit()
 
