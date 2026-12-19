@@ -41,6 +41,7 @@ SLOT_DEFAULT_WINDOWS = {
 DWELL_MINUTES = 6  # minutos promedio para estacionar y entregar cada paquete
 MAX_IDLE_GAP_MINUTES = 45  # si hay >45 min muertos obligatorios entre paradas, conviene otra salida/turno
 MAX_STOPS_PER_GMAPS_LEG = 9  # hasta 9 paradas como waypoints + destino regreso a base (Misswapas) en URL de Google Maps
+MOBILE_GMAPS_WAYPOINTS = 3  # Límite de los enlaces abiertos en navegadores móviles.
 
 
 def _parse_hhmm_to_min(val: str) -> int | None:
@@ -458,7 +459,14 @@ def build_google_maps_leg_url(
         params["dir_action"] = "navigate"
     if waypoints:
         params["waypoints"] = "|".join(waypoints)
-    return "https://www.google.com/maps/dir/?" + urllib.parse.urlencode(params, safe=",|")
+    return "https://www.google.com/maps/dir/?" + urllib.parse.urlencode(params, safe=",")
+
+
+def _maps_search_url(stop: dict) -> str:
+    address = stop.get("address_raw", "").strip()
+    locality = stop.get("locality") or "Córdoba"
+    query = f"{address}, {locality}, Argentina"
+    return "https://www.google.com/maps/search/?" + urllib.parse.urlencode({"api": 1, "query": query})
 
 
 def _split_into_real_shifts(
@@ -515,6 +523,7 @@ def build_optimized_route(
     departure_time: str = "",
     use_live_osrm: bool = True,
     origin_override: dict | None = None,
+    mobile_maps: bool = False,
 ) -> dict:
     base_lat = float(settings.get("origin_lat") or -31.4626313)
     base_lng = float(settings.get("origin_lng") or -64.1537029)
@@ -531,7 +540,11 @@ def build_optimized_route(
 
     active = [d for d in deliveries if d.get("status") in ("pendiente", "en_camino")]
     located = [d for d in active if d.get("lat") is not None and d.get("lng") is not None]
-    unlocated = [d for d in active if d.get("lat") is None or d.get("lng") is None]
+    unlocated = [
+        {**d, "maps_search_url": _maps_search_url(d)}
+        for d in active if d.get("lat") is None or d.get("lng") is None
+    ]
+    stops_per_leg = MOBILE_GMAPS_WAYPOINTS if mobile_maps else MAX_STOPS_PER_GMAPS_LEG
 
     ordered = _order_stops_time_aware(start_lat, start_lng, located)
     manual_dep_min = _parse_hhmm_to_min(departure_time)
@@ -657,14 +670,14 @@ def build_optimized_route(
         last_return_km = return_km
         last_return_min = return_min
 
-        # Split shift into Google Maps URL chunks (max 9 stops + return to base = 10 points in Google Maps)
+        # El último enlace reserva el destino para regresar a la base.
         base_coord = f"{base_lat:.6f},{base_lng:.6f}"
         chunk_origin_coord = s_origin_coord
         chunk_origin_label = s_origin_address
-        for i in range(0, len(shift_enriched), MAX_STOPS_PER_GMAPS_LEG):
-            chunk = shift_enriched[i : i + MAX_STOPS_PER_GMAPS_LEG]
-            is_last_chunk = (i + MAX_STOPS_PER_GMAPS_LEG) >= len(shift_enriched)
-            sub_tag = f" · Parte {(i // MAX_STOPS_PER_GMAPS_LEG) + 1}" if len(shift_enriched) > MAX_STOPS_PER_GMAPS_LEG else ""
+        for i in range(0, len(shift_enriched), stops_per_leg):
+            chunk = shift_enriched[i : i + stops_per_leg]
+            is_last_chunk = (i + stops_per_leg) >= len(shift_enriched)
+            sub_tag = f" · Parte {(i // stops_per_leg) + 1}" if len(shift_enriched) > stops_per_leg else ""
             shift_name = f"Salida {shift_idx}{sub_tag}" if len(shifts_raw) > 1 else f"Recorrido{sub_tag}"
             legs.append(
                 {

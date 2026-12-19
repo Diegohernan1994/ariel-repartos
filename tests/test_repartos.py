@@ -1,8 +1,11 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 import db
+from assistant_service import execute_assistant_command, looks_like_route_command
 from routing_service import build_google_maps_leg_url, build_optimized_route
 from voice_parser import parse_deliveries_heuristic
 
@@ -234,8 +237,6 @@ class TestArielRepartos(unittest.TestCase):
         self.assertTrue(route_manual["ordered_stops"][0]["eta_time"] > "10:00")
 
     def test_assistant_command_cancel_and_deliver_rebuilds_route(self):
-        from assistant_service import execute_assistant_command
-
         settings = db.get_settings()
         d1 = db.create_delivery(
             {
@@ -314,9 +315,94 @@ class TestArielRepartos(unittest.TestCase):
         self.assertIn("dir_action=navigate", route["ordered_stops"][0]["maps_single_url"])
         self.assertEqual(route["base"]["address"], "Misswapas, Córdoba, Argentina")
 
-    def test_assistant_full_conversation_commands(self):
-        from assistant_service import execute_assistant_command
+    def test_maps_request_uses_only_selected_pending_stops_even_with_ai(self):
+        date = "2026-12-19"
+        for i, status in enumerate(("pendiente", "en_camino", "cancelado", "entregado", "pendiente")):
+            db.create_delivery({
+                "delivery_date": date if i != 4 else "2026-12-20",
+                "address_raw": f"Bedoya {650 + i}",
+                "lat": -31.39 + i * 0.001, "lng": -64.18, "status": status,
+            })
+        before = db.list_deliveries(date)
+        settings = {**db.get_settings(), "ai_api_key": "test"}
+        with patch("assistant_service._ai_plan") as ai, patch("routing_service._fetch_osrm_route") as osrm:
+            for text in ("dame links de maps", "Dame los links de Google Maps.", "¿Me pasás el link del mapa?", "Maps"):
+                with self.subTest(text=text):
+                    self.assertTrue(looks_like_route_command(text))
+                    res = execute_assistant_command(text, date, settings, mobile_maps=True)
+                    self.assertEqual(res["actions_done"], [])
+                    self.assertIn("2 paradas", res["reply"])
+                    self.assertIn("19/12/2026", res["reply"])
+                    self.assertTrue(res["show_route_links"])
+                    stops = res["route"]["ordered_stops"]
+                    self.assertEqual({s["address_raw"] for s in stops}, {"Bedoya 650", "Bedoya 651"})
+                    for stop in stops:
+                        self.assertIn("dir_action=navigate", stop["maps_single_url"])
+            ai.assert_not_called()
+            osrm.assert_not_called()
+        self.assertEqual(before, db.list_deliveries(date))
 
+    def test_maps_request_empty_and_unlocated(self):
+        date = "2026-12-20"
+        settings = db.get_settings()
+        empty = execute_assistant_command("dame links de maps", date, settings)
+        self.assertFalse(empty["show_route_links"])
+        self.assertIn("No hay entregas pendientes", empty["reply"])
+        self.assertNotIn("listo", empty["reply"])
+        db.create_delivery({"delivery_date": date, "address_raw": "Colón 1234 & Norte", "geocode_status": "failed"})
+        missing = execute_assistant_command("dame links de maps", date, settings)
+        self.assertTrue(missing["show_route_links"])
+        self.assertIn("sin ubicar", missing["reply"])
+        self.assertEqual(missing["route"]["legs"], [])
+        url = urlparse(missing["route"]["unlocated_stops"][0]["maps_search_url"])
+        self.assertEqual(url.path, "/maps/search/")
+        self.assertEqual(parse_qs(url.query)["query"], ["Colón 1234 & Norte, Córdoba, Argentina"])
+
+    def test_mobile_maps_preserves_stop_sequence_and_final_return(self):
+        date = "2026-12-20"
+        for i in range(10):
+            db.create_delivery({
+                "delivery_date": date, "address_raw": f"Bedoya {650 + i}",
+                "lat": -31.39 + i * 0.001, "lng": -64.18, "geocode_status": "ok",
+            })
+        res = execute_assistant_command("dame links de maps", date, db.get_settings(), mobile_maps=True)
+        route = res["route"]
+        self.assertEqual(route["shift_count"], 1)
+        self.assertEqual([leg["stop_count"] for leg in route["legs"]], [3, 3, 3, 1])
+        points = []
+        for leg in route["legs"]:
+            url = urlparse(leg["google_maps_url"])
+            self.assertEqual(url.netloc, "www.google.com")
+            params = parse_qs(url.query)
+            self.assertNotIn("origin", params)
+            waypoints = params["waypoints"][0].split("|")
+            self.assertLessEqual(len(waypoints), 3)
+            points.extend(waypoints + params["destination"])
+        expected = [f"{s['lat']:.6f},{s['lng']:.6f}" for s in route["ordered_stops"] + [route["base"]]]
+        self.assertEqual(points, expected)
+
+    def test_read_only_questions_and_numbered_stop_after_maps(self):
+        date = "2026-12-20"
+        settings = db.get_settings()
+        first = db.create_delivery({"delivery_date": date, "address_raw": "Av. Colón 100",
+                                    "time_from": "09:00", "time_to": "20:00", "lat": -31.40, "lng": -64.1})
+        urgent = db.create_delivery({"delivery_date": date, "address_raw": "Bedoya 650",
+                                     "time_from": "10:00", "time_to": "11:00", "lat": -31.42, "lng": -64.2})
+        with patch("assistant_service._ai_plan") as ai:
+            route = execute_assistant_command("Dame links de Maps", date, settings)["route"]
+            self.assertEqual(route["ordered_stops"][0]["id"], urgent["id"])
+            for question in ("Resumen", "¿Cuántas entregas canceladas hay?", "¿Cuál es la próxima parada?"):
+                answer = execute_assistant_command(question, date, settings)
+                self.assertFalse(answer["show_route_links"])
+                self.assertEqual(answer["actions_done"], [])
+                self.assertIn("Bedoya 650", answer["reply"])
+            ai.assert_not_called()
+        with patch("routing_service._fetch_osrm_route", return_value=None):
+            execute_assistant_command("Ya entregué la parada 1", date, {**settings, "ai_api_key": ""})
+        self.assertEqual(db.get_delivery(urgent["id"])["status"], "entregado")
+        self.assertEqual(db.get_delivery(first["id"])["status"], "pendiente")
+
+    def test_assistant_full_conversation_commands(self):
         settings = db.get_settings()
         d1 = db.create_delivery(
             {

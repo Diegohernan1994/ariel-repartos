@@ -151,10 +151,12 @@ def _handle_message(token: str, msg: dict) -> None:
         if source == "telegram_voz":
             lines.append(f'Transcripto: "{text}"\n')
         lines.append(res["reply"])
-        if res.get("actions_done") and route.get("legs"):
+        if res.get("show_route_links"):
             lines.append("")
             for leg in route["legs"]:
                 lines.append(f"{leg['label']}:\n{leg['google_maps_url']}")
+            for stop in route["unlocated_stops"]:
+                lines.append(f"Buscar {stop['address_raw']} en Maps:\n{stop['maps_search_url']}")
         _tg_send(token, chat_id, "\n".join(lines))
         return
 

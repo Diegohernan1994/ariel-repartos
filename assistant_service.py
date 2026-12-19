@@ -133,7 +133,56 @@ def _find_matching_delivery(
     return None
 
 
-def _build_status_answer(low_norm: str, deliveries: list[dict], route: dict) -> str:
+def _is_maps_request(low_norm: str) -> bool:
+    """Pedidos directos, incluso con puntuación y variantes del dictado en Android."""
+    words = set(re.findall(r"\w+", low_norm))
+    map_words = {"link", "links", "enlace", "enlaces", "mapa", "mapas", "map", "maps"}
+    # Los pedidos combinados con altas o cambios siguen el flujo normal.
+    allowed = set((
+        "hola por favor porfa gracias me podes podrias quiero necesito dame darme das "
+        "pasa pasame pasarme pasas manda mandame mandarme mandas envia enviame enviar "
+        "mostra mostrame abri abrime compartime generame traeme ver los las el un la de del "
+        "para en mi google recorrido ruta paradas entregas pendientes hoy todos todas"
+    ).split())
+    return bool(words & map_words) and words <= (allowed | map_words)
+
+
+def _is_status_request(low_norm: str) -> bool:
+    """Consultas habituales que se pueden contestar con los datos de la agenda."""
+    words = " ".join(re.findall(r"\w+", low_norm))
+    return bool(re.fullmatch(
+        r"(?:(?:dame|mostrame) (?:el |un )?)?(?:resumen|estado)(?: de hoy| del recorrido)?"
+        r"|(?:cual es |decime )?(?:la |mi )?(?:proxima|siguiente|primera) parada"
+        r"|(?:a que hora salgo|cuando salgo|cuanto dura el recorrido)(?: hoy)?"
+        r"|cuanto (?:tengo (?:que |para )?|me falta )?cobrar(?: hoy)?"
+        r"|cuant[oa]s (?:pedidos|entregas|paradas)(?: (?:tengo|quedan|faltan|hay|pendientes|cancelad[ao]s|entregad[ao]s|hoy))*",
+        words,
+    ))
+
+
+def _date_label(date_str: str) -> str:
+    return "/".join(reversed(date_str.split("-")))
+
+
+def _maps_answer(route: dict, date_str: str) -> str:
+    date_label = _date_label(date_str)
+    stops = route["total_stops"]
+    missing = route["unlocated_count"]
+    if not stops and not missing:
+        return f"No hay entregas pendientes para el {date_label}. Revisá la fecha o cargá una entrega para ver los enlaces de Google Maps."
+    lines = [f"Google Maps · {date_label}"]
+    if stops:
+        legs = len(route["legs"])
+        stop_label = "1 parada" if stops == 1 else f"{stops} paradas"
+        leg_label = "1 tramo" if legs == 1 else f"{legs} tramos"
+        lines.append(f"{stop_label} en {leg_label}. Podés abrir cada tramo o ir a una parada.")
+    if missing:
+        lines.append("Hay direcciones sin ubicar. Buscalas en Maps y revisalas antes de sumarlas al recorrido.")
+    return "\n".join(lines)
+
+
+def _build_status_answer(low_norm: str, deliveries: list[dict], route: dict, date_str: str) -> str:
+    is_today = date_str == today_cordoba()
     pending = [d for d in deliveries if d.get("status") in ("pendiente", "en_camino")]
     delivered = [d for d in deliveries if d.get("status") == "entregado"]
     cancelled = [d for d in deliveries if d.get("status") == "cancelado"]
@@ -158,7 +207,8 @@ def _build_status_answer(low_norm: str, deliveries: list[dict], route: dict) -> 
         if pending:
             p = pending[0]
             return f"Tenés {len(pending)} entrega(s) pendiente(s). La primera cargada es {p['address_raw']} ({p.get('customer_name') or 'sin nombre'})."
-        return "No tenés entregas pendientes para hoy."
+        day = "hoy" if is_today else f"el {_date_label(date_str)}"
+        return f"No tenés entregas pendientes para {day}."
 
     if any(w in low_norm for w in ("cobrar", "plata", "dinero", "monto", "recaud", "efectivo", "total")):
         fmt_pend = f"${to_collect:,}".replace(",", ".")
@@ -172,23 +222,25 @@ def _build_status_answer(low_norm: str, deliveries: list[dict], route: dict) -> 
         legs = route.get("legs") or []
         if not legs:
             return "No hay paradas ubicadas para calcular horarios todavía."
-        lines = [f"Tenés {len(legs)} salida(s) · Duración real: {route.get('estimated_duration_label', '')} (~{route.get('total_km', 0)} km):"]
-        for leg in legs:
+        lines = [f"Tenés {route['shift_count']} salida(s) · Duración estimada de {route.get('estimated_duration_label', '')} (~{route.get('total_km', 0)} km)."]
+        for shift in range(1, route["shift_count"] + 1):
+            parts = [leg for leg in legs if leg["shift_number"] == shift]
             lines.append(
-                f"- {leg['label']}: {leg.get('departure_window_label', 'Salir ' + leg.get('departure_time', ''))} · "
-                f"Última entrega {leg.get('last_delivery_time', '')} hs · Fin en base {leg.get('return_time', '')} hs"
+                f"- Salida {shift} · {parts[0]['departure_window_label']} · "
+                f"Última entrega {parts[-1]['last_delivery_time']} hs · Fin en base {parts[-1]['return_time']} hs"
             )
         return "\n".join(lines)
 
     # Resumen general
     fmt_pend = f"${to_collect:,}".replace(",", ".")
+    title = "Resumen de hoy" if is_today else f"Resumen del {_date_label(date_str)}"
     lines = [
-        f"Resumen de hoy: {len(pending)} pendiente(s), {len(delivered)} entregada(s), {len(cancelled)} cancelada(s).",
+        f"{title} · {len(pending)} pendiente(s), {len(delivered)} entregada(s), {len(cancelled)} cancelada(s).",
         f"Pendiente a cobrar: {fmt_pend}.",
     ]
     if route.get("legs"):
         lines.append(
-            f"Recorrido: {route.get('shift_count', 1)} salida(s) · {route.get('estimated_duration_label', '')} reales · ~{route.get('total_km', 0)} km."
+            f"Recorrido: {route.get('shift_count', 1)} salida(s) · {route.get('estimated_duration_label', '')} aprox. · ~{route.get('total_km', 0)} km."
         )
     if pending:
         preview = ", ".join(
@@ -464,8 +516,10 @@ def execute_assistant_command(
     departure_time: str = "",
     origin_override: dict | None = None,
     history: list[dict] | None = None,
+    mobile_maps: bool = False,
 ) -> dict:
     target_date = (date_str or today_cordoba()).strip()
+    low_norm = _norm(text)
     deliveries = list_deliveries(target_date)
     fast_preview = build_optimized_route(
         deliveries,
@@ -474,7 +528,28 @@ def execute_assistant_command(
         departure_time=departure_time,
         use_live_osrm=False,
         origin_override=origin_override,
+        mobile_maps=mobile_maps,
     )
+
+    # Usar la misma numeración que muestran los enlaces aun antes de guardar el primer recorrido.
+    active = [d for d in deliveries if d["status"] in ("pendiente", "en_camino")]
+    if not any(d.get("route_order") for d in active):
+        finished = [d for d in deliveries if d["status"] not in ("pendiente", "en_camino")]
+        deliveries = fast_preview["ordered_stops"] + fast_preview["unlocated_stops"] + finished
+
+    # Las consultas simples no necesitan IA, tiempos de viaje en vivo ni escrituras.
+    maps_request = _is_maps_request(low_norm)
+    if maps_request or _is_status_request(low_norm):
+        return {
+            "ok": True,
+            "engine": "heuristic",
+            "reply": _maps_answer(fast_preview, target_date) if maps_request else _build_status_answer(
+                low_norm, deliveries, fast_preview, target_date
+            ),
+            "actions_done": [],
+            "show_route_links": maps_request and bool(active),
+            "route": fast_preview,
+        }
 
     actions, ai_note = _ai_plan(text, deliveries, target_date, settings, route_preview=fast_preview, history=history)
     engine = (settings.get("ai_provider") or "gemini").lower() if actions is not None else "heuristic"
@@ -494,12 +569,15 @@ def execute_assistant_command(
     mutated = False
     wants_recalc = False
     is_query = False
+    delivery_ids = {d["id"] for d in deliveries}
 
     for act in actions:
         if not isinstance(act, dict):
             continue
         atype = (act.get("type") or "").strip().lower()
         did = _safe_int(act.get("delivery_id"), 0)
+        if did and did not in delivery_ids:
+            continue
 
         if atype == "query":
             is_query = True
@@ -628,7 +706,6 @@ def execute_assistant_command(
             wants_recalc = True
             actions_done.append({"type": "recalculate"})
 
-    low_norm = _norm(text)
     explicit_links = any(w in low_norm for w in ("map", "link", "enlace", "ruta", "recorrido", "salida"))
 
     if mutated or wants_recalc or explicit_links:
@@ -640,24 +717,27 @@ def execute_assistant_command(
             departure_time=departure_time,
             use_live_osrm=True,
             origin_override=origin_override,
+            mobile_maps=mobile_maps,
         )
     else:
         refreshed = deliveries
         route = fast_preview
 
     if actions_done:
-        if wants_recalc and not summary_lines:
-            summary_lines.append("Recorrido listo con tus enlaces de Google Maps:")
+        if wants_recalc and not summary_lines and route.get("legs"):
+            summary_lines.append("Recorrido listo con tus enlaces de Google Maps.")
         if route.get("total_stops", 0) > 0:
             summary_lines.append(
                 f"Recorrido actualizado: {route['total_stops']} parada(s) pendiente(s) en {route.get('shift_count', 1)} salida(s) · "
-                f"Duración real: {route.get('estimated_duration_label', '')} · ~{route['total_km']} km."
+                f"Duración estimada de {route.get('estimated_duration_label', '')} · ~{route['total_km']} km."
             )
-        else:
-            summary_lines.append("No quedaron paradas pendientes ubicadas para hoy.")
+        if route["unlocated_count"]:
+            summary_lines.append("Hay direcciones sin ubicar. Revisalas antes de sumarlas al recorrido.")
+        elif not route["total_stops"]:
+            summary_lines.append("No quedan entregas pendientes para la fecha seleccionada.")
         reply = "\n".join(summary_lines)
     elif is_query:
-        reply = _build_status_answer(low_norm, refreshed, route)
+        reply = _build_status_answer(low_norm, refreshed, route, target_date)
     elif ai_note:
         reply = ai_note
     else:
@@ -671,7 +751,7 @@ def execute_assistant_command(
             "- Mapa: 'Dame los links de Google Maps'"
         )
 
-    wants_links = (mutated or wants_recalc or explicit_links) and bool(route.get("legs"))
+    wants_links = (mutated or wants_recalc or explicit_links) and bool(route["legs"] or route["unlocated_stops"])
 
     return {
         "ok": True,
@@ -685,7 +765,7 @@ def execute_assistant_command(
 
 def looks_like_route_command(text: str) -> bool:
     low = _norm(text)
-    return any(
+    return _is_maps_request(low) or _is_status_request(low) or any(
         k in low
         for k in (
             "cancel",

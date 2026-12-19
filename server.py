@@ -78,7 +78,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
         if clean.endswith(".apk"):
             self.send_header("Content-Disposition", 'attachment; filename="Ariel-Repartos.apk"')
             self.send_header("Cache-Control", "no-store")
-        if clean == "sw.js":
+        if clean in ("sw.js", "index.html", "manifest.webmanifest"):
             self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         self.wfile.write(data)
@@ -125,7 +125,8 @@ class RepartosHandler(BaseHTTPRequestHandler):
                         "return_time": leg["return_time"],
                         "duration_label": leg["duration_label"],
                     }
-                    for leg in preview["legs"]
+                    for i, leg in enumerate(preview["legs"])
+                    if i == 0 or leg["shift_number"] != preview["legs"][i - 1]["shift_number"]
                 ],
             }
             self._send_json(
@@ -324,6 +325,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 persist_order=True,
                 departure_time=departure_time,
                 origin_override=origin_override,
+                mobile_maps=body.get("mobile_maps") is True,
             )
             self._send_json({"date": date_str, "route": route})
             return
@@ -368,6 +370,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
                     departure_time=departure_time,
                     origin_override=origin_override,
                     history=history,
+                    mobile_maps=body.get("mobile_maps") is True,
                 )
                 result["transcript"] = transcript
                 self._send_json(result)

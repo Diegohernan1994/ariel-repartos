@@ -55,24 +55,27 @@
     .pwa-install-bar {
       background: #0f3f7a;
       color: #ffffff;
-      padding: 8px 16px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
-      flex-wrap: wrap;
+      gap: 10px;
       font-size: 12.5px;
       font-weight: 500;
       border-bottom: 1px solid rgba(255, 255, 255, 0.14);
     }
+    .install-copy { min-width: 0; }
+    .install-copy strong { display: block; font-size: 13px; }
+    #install-hint { color: #e0efff; font-size: 12px; }
     .pwa-install-bar .pwa-install-cta {
       background: #ffffff;
       color: #0f3f7a;
       border: none;
-      border-radius: 6px;
-      padding: 5px 12px;
+      border-radius: 8px;
+      padding: 11px 13px;
       font-size: 12px;
       font-weight: 700;
+      text-decoration: none;
       cursor: pointer;
       white-space: nowrap;
     }
@@ -83,13 +86,19 @@
       background: transparent;
       border: none;
       color: rgba(255, 255, 255, 0.78);
-      font-size: 16px;
+      font-size: 22px;
       line-height: 1;
-      padding: 2px 6px;
+      padding: 8px;
       cursor: pointer;
     }
     .pwa-install-close:hover {
       color: #ffffff;
+    }
+    .install-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    @media (max-width: 576px) {
+      .pwa-install-bar { padding: 10px 6px 10px 14px; gap: 6px; }
+      .pwa-install-bar .pwa-install-cta { padding: 11px 10px; }
+      .install-copy { flex: 1; }
     }
 
     /* === TOPBAR AZUL ESTILO MEERKAT CRM === */
@@ -283,6 +292,11 @@
       .dash-grid { grid-template-columns: 1fr; }
       .top-search { display: none; }
       .hide-mobile { display: none !important; }
+    }
+    @media (max-width: 420px) {
+      .topbar { padding: 0 10px; gap: 6px; }
+      .brand-title { font-size: 15px; }
+      .date-bar input[type="date"] { padding: 6px; }
     }
 
     .col-header {
@@ -614,7 +628,9 @@
     .ops-sub { font-size: 11px; color: rgba(255, 255, 255, 0.85); }
     .ops-messages {
       flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 12px;
       display: flex;
       flex-direction: column;
@@ -623,12 +639,44 @@
       font-size: 12.6px;
     }
     .ops-msg {
+      flex: none;
       padding: 8px 11px;
       border-radius: 10px;
       line-height: 1.45;
       white-space: pre-wrap;
+      overflow-wrap: anywhere;
       max-width: 90%;
     }
+    .ops-msg.ops-links {
+      max-width: 100%;
+      width: 100%;
+      white-space: normal;
+      padding: 10px;
+    }
+    .ops-links .btn { width: 100%; min-height: 42px; margin-bottom: 4px; }
+    .ops-stop {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      min-height: 42px;
+      padding: 6px 2px;
+      color: var(--blue-dark);
+      text-decoration: none;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .ops-stop:last-child { border-bottom: none; }
+    .ops-stop span {
+      display: grid;
+      place-items: center;
+      background: var(--blue-soft);
+      min-width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 12px;
+    }
+    .ops-stop::after { content: "↗"; margin-left: auto; font-size: 16px; }
+    .ops-link-note { color: #4b5563; font-size: 11.5px; margin-top: 4px; }
     .ops-msg-bot {
       background: #ffffff;
       border: 1px solid var(--border);
@@ -699,6 +747,7 @@
     }
     .ops-form input[type="text"] {
       flex: 1 1 auto;
+      min-width: 0;
       padding: 8px 10px;
       font-size: 12.8px;
     }
@@ -712,14 +761,22 @@
     }
     @media (max-width: 576px) {
       .ops-fab { right: 12px; bottom: 12px; padding: 11px 16px; font-size: 13px; }
-      .ops-drawer { right: 10px; left: 10px; width: auto; bottom: 64px; max-height: 76vh; }
+      .ops-drawer { right: 10px; left: 10px; width: auto; bottom: 64px; max-height: 76vh; max-height: min(80dvh, calc(100dvh - 76px)); }
+      .ops-form input[type="text"] { font-size: 16px; }
+      .ops-chip { min-height: 32px; }
+      .ops-mic-hero { padding: 9px 6px; font-size: 12px; }
+      .ops-voice-sec { padding: 8px; }
     }
   </style>
 </head>
 <body>
   <div id="pwa-install-bar" class="pwa-install-bar hidden" role="region" aria-label="Instalar aplicación">
-    <span>Usá Ariel Repartos como app en tu PC o celular</span>
-    <button type="button" class="pwa-install-cta" id="btn-install-app">Instalar App</button>
+    <div class="install-copy">
+      <strong id="install-title">Instalá Ariel Repartos</strong>
+      <div id="install-hint" role="status"></div>
+    </div>
+    <a class="pwa-install-cta hidden" id="download-apk" href="/ariel-repartos.apk" download="Ariel-Repartos.apk">Descargar APK</a>
+    <button type="button" class="pwa-install-cta hidden" id="btn-install-app">Instalar app</button>
     <button type="button" class="pwa-install-close" id="btn-dismiss-install" aria-label="Ocultar aviso">&times;</button>
   </div>
 
@@ -949,6 +1006,7 @@
         <div id="route-unlocated" class="status-line err hidden" style="margin-bottom:12px;"></div>
 
         <div class="crm-card" style="padding:10px; margin-bottom:16px;">
+          <div class="crm-sub hidden" id="route-map-notice">No se pudo mostrar el mapa integrado. Podés abrir los enlaces de Google Maps.</div>
           <div id="route-map"></div>
         </div>
 
@@ -1016,6 +1074,16 @@
             <h1 class="page-title">Configuración</h1>
             <p class="page-sub">Punto de salida en Córdoba, perfiles de Facebook Marketplace e integraciones.</p>
           </div>
+        </div>
+
+        <div id="android-install-card" class="crm-card hidden">
+          <div class="crm-title">Ariel Repartos para Android</div>
+          <p class="page-sub">Abrí Ariel-Repartos.apk en Descargas y tocá Instalar. Buscá <strong>Repartos</strong> en la lista de aplicaciones.</p>
+          <div class="install-actions">
+            <a class="btn btn-primary" href="/ariel-repartos.apk" download="Ariel-Repartos.apk">Descargar APK</a>
+            <button type="button" id="install-web-app" class="btn btn-outline hidden">Instalar versión web</button>
+          </div>
+          <div class="page-sub" role="status" id="web-install-status"></div>
         </div>
 
         <div class="crm-card">
@@ -1192,7 +1260,7 @@
       </div>
       <button type="button" id="ops-chat-close" class="btn-top" style="padding:4px 9px;">Cerrar</button>
     </div>
-    <div id="ops-messages" class="ops-messages">
+    <div id="ops-messages" class="ops-messages" role="log" aria-live="polite">
       <div class="ops-msg ops-msg-bot">Tocá el botón grande del micrófono y hablame directo:
 - Cargar pedido: "Av. Colón 2450 de 14 a 16, cliente Juan, cobra 35 mil"
 - Pedir mapa: "Dame los links de Google Maps"
@@ -1201,8 +1269,8 @@
 - Entregar: "Ya entregué la parada 1"</div>
     </div>
     <div class="ops-chips">
-      <button type="button" class="ops-chip" data-ops="Dame los links de Google Maps">Links de Maps</button>
-      <button type="button" class="ops-chip" data-ops="Resumen de hoy">Resumen</button>
+      <button type="button" class="ops-chip" data-ops="Dame links de Maps">Links de Maps</button>
+      <button type="button" class="ops-chip" data-ops="Resumen">Resumen</button>
       <button type="button" class="ops-chip" data-ops="Rearmá el recorrido">Rearmar ruta</button>
       <button type="button" class="ops-chip" data-ops="Canceló la parada ">Cancelar...</button>
       <button type="button" class="ops-chip" data-ops="Ya entregué la parada ">Entregado...</button>
@@ -1226,6 +1294,8 @@
   </div>
 
   <script
+    id="leaflet-script"
+    defer
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
@@ -1377,7 +1447,9 @@
       }
 
       async function loadDeliveries() {
-        const data = await api('/api/deliveries?date=' + encodeURIComponent(state.date));
+        const date = state.date;
+        const data = await api('/api/deliveries?date=' + encodeURIComponent(date));
+        if (date !== state.date) return;
         state.deliveries = data.deliveries || [];
         document.getElementById('stat-total').textContent = data.summary.total;
         document.getElementById('stat-pending').textContent = data.summary.pending;
@@ -1939,6 +2011,7 @@
       });
 
       // === OPTIMIZADOR DE RECORRIDO + MAPA LEAFLET ===
+      const shiftColors = ['#1976d2', '#0f766e', '#7c3aed', '#b45309'];
       function ensureMap(originLat, originLng) {
         if (!state.map) {
           state.map = L.map('route-map').setView([originLat, originLng], 12);
@@ -1956,7 +2029,7 @@
         state.route = route;
         const provLabel = route.routing_provider === 'osrm' ? 'Calles reales (OSRM)' : 'Estimado urbano';
         summaryEl.innerHTML =
-          `Salida desde <strong>${esc(route.origin.address)}</strong> · <strong>${route.shift_count || 1} salida(s)</strong> · Duración real en calle: <strong>${esc(route.estimated_duration_label || '')}</strong> · ${route.total_stops} parada(s) · ~${route.total_km} km (${provLabel})`;
+          `Salida desde <strong>${esc(route.origin.address)}</strong> · <strong>${route.shift_count} salida(s)</strong> · Duración estimada de <strong>${esc(route.estimated_duration_label || '')}</strong> · ${route.total_stops} parada(s) · ~${route.total_km} km (${provLabel})`;
         renderScheduleSummary({
           has_route: route.total_stops > 0,
           origin_address: route.origin.address,
@@ -1966,14 +2039,7 @@
           estimated_duration_label: route.estimated_duration_label,
           return_km: route.return_km,
           return_drive_minutes: route.return_drive_minutes,
-          shifts: (route.legs || []).map((leg) => ({
-            label: leg.label,
-            departure_time: leg.departure_time,
-            departure_window_from: leg.departure_window_from,
-            departure_window_to: leg.departure_window_to,
-            return_time: leg.return_time,
-            duration_label: leg.duration_label,
-          })),
+          shifts: route.legs.filter((leg, i, legs) => i === 0 || legs[i - 1].shift_number !== leg.shift_number),
         });
 
         const approxBox = document.getElementById('route-approx-alert');
@@ -1992,7 +2058,6 @@
           unloc.classList.add('hidden');
         }
 
-        const shiftColors = ['#1976d2', '#0f766e', '#7c3aed', '#b45309'];
         const legsBox = document.getElementById('route-legs');
         if (!route.legs.length) {
           legsBox.innerHTML = '<div class="crm-card"><div class="crm-sub">No hay entregas pendientes ubicadas para armar un recorrido.</div></div>';
@@ -2008,10 +2073,11 @@
                   <div class="pill-row" style="margin-top:4px; margin-bottom:4px;">
                     <span class="pill pill-blue">${esc(leg.departure_window_label || ('Salir ' + leg.departure_time + ' hs'))}</span>
                     <span class="pill pill-green">Última entrega aprox: ${esc(leg.last_delivery_time || leg.eta_end)} hs</span>
-                    <span class="pill">Fin en ${esc(baseShort)}: ${esc(leg.return_time)} hs</span>
+                    ${leg.includes_return_to_base ? `<span class="pill">Fin en ${esc(baseShort)} a las ${esc(leg.return_time)} hs</span>` : ''}
                   </div>
                   <div class="crm-sub">
-                    Duración total (con regreso): <strong>${esc(leg.duration_label || '')}</strong> · ${leg.km || 0} km por calle · ${leg.stop_count} parada(s) + vuelta a ${esc(baseShort)}
+                    ${leg.stop_count} parada(s) ${leg.includes_return_to_base ? 'y regreso a ' + esc(baseShort) : '· Continúa en el próximo tramo'}
+                    · Salida completa de <strong>${esc(leg.duration_label || '')}</strong> y ~${leg.km || 0} km
                   </div>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -2094,6 +2160,30 @@
         });
         stopsBox.innerHTML = stopCardsHtml.join('') || '<div class="crm-card"><div class="crm-sub">Sin paradas ordenadas todavía.</div></div>';
 
+        renderRouteMap(route);
+      }
+
+      // El mapa integrado es opcional. Las tarjetas y los enlaces funcionan aun si falla el CDN.
+      document.getElementById('leaflet-script').addEventListener('load', () => {
+        if (state.route) renderRouteMap(state.route);
+      });
+
+      function renderRouteMap(route) {
+        const map = document.getElementById('route-map');
+        const notice = document.getElementById('route-map-notice');
+        try {
+          map.classList.remove('hidden');
+          if (window.L) drawRouteMap(route);
+          notice.classList.toggle('hidden', Boolean(window.L));
+          map.classList.toggle('hidden', !window.L);
+        } catch (err) {
+          map.classList.add('hidden');
+          notice.classList.remove('hidden');
+          console.warn('No se pudo dibujar el mapa', err);
+        }
+      }
+
+      function drawRouteMap(route) {
         ensureMap(route.origin.lat, route.origin.lng);
         state.mapLayer.clearLayers();
         const allBoundsPts = [[route.origin.lat, route.origin.lng]];
@@ -2181,7 +2271,7 @@
         const manualDep = depInput ? depInput.value.trim() : '';
         summaryEl.textContent = 'Optimizando paradas por franja horaria y distancia...';
         try {
-          const payload = { date: state.date, departure_time: manualDep };
+          const payload = { date: state.date, departure_time: manualDep, mobile_maps: isMobile };
           if (state.gpsOrigin) {
             payload.origin_lat = state.gpsOrigin.lat;
             payload.origin_lng = state.gpsOrigin.lng;
@@ -2191,6 +2281,7 @@
             method: 'POST',
             body: JSON.stringify(payload),
           });
+          if (state.date !== payload.date) return;
           renderRouteFromData(data.route);
           await loadDeliveries();
         } catch (err) {
@@ -2524,110 +2615,95 @@
         state.todayDate = health.today;
         state.date = health.today;
         datePicker.value = state.date;
-        datePicker.addEventListener('change', async () => {
-          state.date = datePicker.value;
-          await loadDeliveries();
-        });
-        document.getElementById('btn-today').addEventListener('click', async () => {
-          state.date = health.today;
+        function selectDate(value) {
+          const next = value || health.today;
+          if (state.date !== next) {
+            opsHistory.length = 0;
+            opsMessages.replaceChildren(opsMessages.firstElementChild);
+            resetRouteView('Armá el recorrido para la fecha seleccionada.');
+          }
+          state.date = next;
           datePicker.value = state.date;
-          await loadDeliveries();
-        });
+          return loadDeliveries();
+        }
+        datePicker.addEventListener('change', () => selectDate(datePicker.value));
+        document.getElementById('btn-today').addEventListener('click', () => selectDate(health.today));
         await Promise.all([loadSettings(), loadDeliveries()]);
       }
 
-      // === PWA (Instalable como App Web, barra arriba del header) ===
+      // Una descarga de Android y la instalación web de Chrome son operaciones distintas.
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
       }
-      let deferredInstallPrompt = null;
-      const installBar = document.getElementById('pwa-install-bar');
-      const installBtn = document.getElementById('btn-install-app');
-      const dismissInstallBtn = document.getElementById('btn-dismiss-install');
-      const INSTALLED_KEY = 'ariel_repartos_pwa_installed';
       const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
       const isAndroid = /android/i.test(navigator.userAgent);
       const isMobile = isAndroid || isIos || /mobile/i.test(navigator.userAgent);
-      const isTwaApp = document.referrer && document.referrer.startsWith('android-app://');
-      const isStandalone =
-        isTwaApp ||
-        window.matchMedia('(display-mode: standalone)').matches ||
-        window.matchMedia('(display-mode: window-controls-overlay)').matches ||
-        window.navigator.standalone === true;
+      const isTwaApp = /^android-app:\/\/com\.gdtwo\.arielrepartos(?:\/|$)/.test(document.referrer);
+      const isStandalone = isTwaApp || navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
+      const installBar = document.getElementById('pwa-install-bar');
+      const installBtn = document.getElementById('btn-install-app');
+      const apkLink = document.getElementById('download-apk');
+      const webInstallBtn = document.getElementById('install-web-app');
+      const installHint = document.getElementById('install-hint');
+      const webStatus = document.getElementById('web-install-status');
+      let deferredInstallPrompt = null;
+      let dismissed = false;
 
-      if (isAndroid && installBtn) {
-        installBtn.textContent = 'Descargar App Android';
+      function refreshInstallOptions() {
+        const offerWeb = !isStandalone && Boolean(deferredInstallPrompt);
+        installBar.classList.toggle('hidden', isStandalone || dismissed || !(isAndroid || isIos || offerWeb));
+        apkLink.classList.toggle('hidden', !isAndroid);
+        installBtn.classList.toggle('hidden', isAndroid || !(isIos || offerWeb));
+        webInstallBtn.classList.toggle('hidden', !isAndroid || !offerWeb);
+        document.getElementById('android-install-card').classList.toggle('hidden', !isAndroid || isTwaApp);
       }
 
-      if (isStandalone) {
-        try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
+      if (isAndroid) {
+        document.getElementById('install-title').textContent = 'App para Android';
+        installHint.textContent = 'Abrí el APK, tocá Instalar y buscá “Repartos” en tus apps.';
+        apkLink.addEventListener('click', () => {
+          installHint.textContent = 'En Chrome, abrí ⋮ → Descargas. Tocá Ariel-Repartos.apk y elegí Instalar.';
+        });
       }
-
-      function isAlreadyInstalled() {
-        if (isStandalone) return true;
-        try {
-          if (localStorage.getItem(INSTALLED_KEY) === '1') return true;
-        } catch {}
-        return false;
-      }
-
-      function hideInstallBar() {
-        installBar?.classList.add('hidden');
-      }
-
-      function showInstallBar() {
-        if (!isAlreadyInstalled()) {
-          installBar?.classList.remove('hidden');
-        }
-      }
-
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        if (!isStandalone) {
-          try { localStorage.removeItem(INSTALLED_KEY); } catch {}
-          showInstallBar();
-        }
+      document.getElementById('btn-dismiss-install').addEventListener('click', () => {
+        dismissed = true;
+        refreshInstallOptions();
       });
-
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        refreshInstallOptions();
+      });
       window.addEventListener('appinstalled', () => {
         deferredInstallPrompt = null;
-        try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
-        hideInstallBar();
+        if (!isAndroid) dismissed = true;
+        refreshInstallOptions();
       });
 
-      // En móvil mostrar siempre la barra si todavía no está instalada como app
-      if (isMobile && !isAlreadyInstalled()) {
-        showInstallBar();
-      }
-
-      dismissInstallBtn?.addEventListener('click', hideInstallBar);
-
-      installBtn?.addEventListener('click', async () => {
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          const choice = await deferredInstallPrompt.userChoice.catch(() => null);
-          deferredInstallPrompt = null;
-          if (choice && choice.outcome === 'accepted') {
-            try { localStorage.setItem(INSTALLED_KEY, '1'); } catch {}
-            hideInstallBar();
+      async function installWebApp() {
+        const prompt = deferredInstallPrompt;
+        if (!prompt) {
+          if (isIos) installHint.textContent = 'En Safari, tocá Compartir → Agregar a inicio.';
+          return;
+        }
+        deferredInstallPrompt = null;
+        refreshInstallOptions();
+        try {
+          await prompt.prompt();
+          const choice = await prompt.userChoice;
+          if (isAndroid && choice.outcome === 'accepted') {
+            webStatus.textContent = 'Chrome está instalando la versión web.';
           }
-          return;
+        } catch {
+          const message = 'Probá instalar la versión web desde el menú del navegador.';
+          if (isAndroid) webStatus.textContent = message;
+          else alert(message);
         }
-        if (isAndroid) {
-          // Fallback directo al APK firmado si el navegador no ofrece instalación directa
-          const a = document.createElement('a');
-          a.href = '/ariel-repartos.apk?v=2';
-          a.download = 'Ariel-Repartos.apk';
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          return;
-        }
-        if (isIos) {
-          alert('Para instalar en iPhone: tocá el botón Compartir (cuadrado con flecha arriba) y elegí "Agregar a inicio".');
-        }
-      });
+      }
+      installBtn.addEventListener('click', installWebApp);
+      webInstallBtn.addEventListener('click', installWebApp);
+      refreshInstallOptions();
 
       // === CHAT OPERATIVO UNIFICADO (VOZ PRIMERO EN MÓVIL: CARGAR / MAPS / CANCELAR / REPROGRAMAR) ===
       const opsFab = document.getElementById('ops-chat-fab');
@@ -2671,39 +2747,53 @@
       }
 
       function appendOpsRouteLinks(route) {
-        if (!route || !Array.isArray(route.legs) || !route.legs.length) return;
-        const wrap = document.createElement('div');
-        wrap.className = 'ops-msg ops-msg-bot';
-        wrap.style.width = '100%';
-        wrap.style.maxWidth = '100%';
-        wrap.innerHTML = route.legs.map((leg) => {
-          const firstStop = (leg.stops || [])[0];
-          return `
-            <div style="padding:6px 0; border-bottom:1px solid #e5e7eb;">
-              <div style="font-weight:700; font-size:12px;">${esc(leg.label)}</div>
-              <div style="font-size:11px; color:#6b7280; margin:2px 0 6px;">${esc(leg.departure_window_label || '')} · Fin ${esc(leg.return_time)} hs</div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                ${firstStop ? `<a href="${firstStop.maps_single_url}" target="_blank" rel="noopener" class="btn btn-accent btn-sm">Iniciar (#${firstStop.route_order})</a>` : ''}
-                <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Ver en Maps</a>
-              </div>
-            </div>
-          `;
-        }).join('');
-        opsMessages.appendChild(wrap);
-        opsMessages.scrollTop = opsMessages.scrollHeight;
+        const links = document.createDocumentFragment();
+        for (const leg of route.legs || []) {
+          const card = document.createElement('div');
+          card.className = 'ops-msg ops-msg-bot ops-links';
+          const label = route.legs.length > 1 ? 'Abrir tramo ' + leg.leg_number + ' en Maps' : 'Abrir recorrido en Maps';
+          card.innerHTML = `
+            <a class="btn btn-primary" href="${esc(leg.google_maps_url)}" target="_blank" rel="noopener">${label}</a>
+            ${leg.stops.map(stop => `
+              <a class="ops-stop" href="${esc(stop.maps_single_url)}" target="_blank" rel="noopener">
+                <span>${stop.route_order}</span>
+                <div>${esc(stop.address_raw)}${stop.locality && stop.locality !== 'Córdoba' ? ', ' + esc(stop.locality) : ''}
+                  ${stop.is_approx ? '<div class="ops-link-note">Ubicación aproximada. Verificá la altura.</div>' : ''}
+                </div>
+              </a>`).join('')}
+            <div class="ops-link-note">Salida ${leg.shift_number} · ${leg.includes_return_to_base ? 'Incluye el regreso a la base' : 'Seguí con el próximo tramo'}</div>`;
+          links.appendChild(card);
+        }
+        const missing = route.unlocated_stops || [];
+        if (missing.length) {
+          const card = document.createElement('div');
+          card.className = 'ops-msg ops-msg-bot ops-links';
+          card.innerHTML = `<strong>Buscar en Maps · Fuera del recorrido</strong>
+            ${missing.map(stop => `
+              <a class="ops-stop" href="${esc(stop.maps_search_url)}" target="_blank" rel="noopener">
+                ${esc(stop.address_raw)}, ${esc(stop.locality)}
+              </a>`).join('')}`;
+          links.appendChild(card);
+        }
+        opsMessages.appendChild(links);
       }
 
       async function sendOpsPayload(extraPayload, userLabel) {
         if (opsBusy) return;
         opsBusy = true;
+        const date = state.date;
+        const history = opsHistory.slice(-6);
+        const controls = opsDrawer.querySelectorAll('.ops-chip, #ops-mic, #ops-audio, #ops-send');
+        controls.forEach(btn => { btn.disabled = true; });
         if (userLabel) appendOpsMsg(userLabel, 'user');
         const loadingEl = appendOpsMsg('Procesando...', 'bot', true);
         const depInput = document.getElementById('route-departure-time');
         try {
           const cmdPayload = {
-            date: state.date,
+            date,
             departure_time: depInput ? depInput.value.trim() : '',
-            history: opsHistory.slice(-6),
+            history,
+            mobile_maps: isMobile,
             ...extraPayload,
           };
           if (state.gpsOrigin) {
@@ -2715,26 +2805,29 @@
             method: 'POST',
             body: JSON.stringify(cmdPayload),
           });
+          if (date !== state.date || !loadingEl.isConnected) return;
           loadingEl.remove();
           if (!userLabel && res.transcript) {
             appendOpsMsg(res.transcript, 'user');
           }
-          appendOpsMsg(res.reply || 'Listo, recorrido actualizado.', 'bot');
-          if (res.route) {
-            renderRouteFromData(res.route);
-            if (res.show_route_links) {
-              appendOpsRouteLinks(res.route);
-            }
+          const answer = appendOpsMsg(res.reply || 'No recibí una respuesta. Revisá tu conexión e intentá de nuevo.', 'bot');
+          if (res.show_route_links && res.route) {
+            appendOpsRouteLinks(res.route);
+            // Si hay varios tramos, empezar por el primero.
+            opsMessages.scrollTop += answer.getBoundingClientRect().top - opsMessages.getBoundingClientRect().top - 10;
           }
+          if (!res.actions_done?.length) return;
+          if (res.route) renderRouteFromData(res.route);
           await loadDeliveries();
           if (!document.getElementById('tab-history').classList.contains('hidden')) {
             await loadHistory();
           }
         } catch (err) {
           loadingEl.remove();
-          appendOpsMsg('Error: ' + err.message, 'bot');
+          if (date === state.date) appendOpsMsg('Error: ' + err.message, 'bot', true);
         } finally {
           opsBusy = false;
+          controls.forEach(btn => { btn.disabled = false; });
         }
       }
 
@@ -2784,7 +2877,7 @@
       opsForm?.addEventListener('submit', (e) => {
         e.preventDefault();
         const txt = opsInput.value.trim();
-        if (!txt) return;
+        if (!txt || opsBusy) return;
         opsInput.value = '';
         if (isMobile || window.innerWidth <= 820) {
           opsInput.blur();
@@ -2815,7 +2908,6 @@
             stream.getTracks().forEach((t) => t.stop());
             const mime = opsRecorder.mimeType || 'audio/webm';
             const blob = new Blob(opsChunks, { type: mime });
-            appendOpsMsg('Procesando audio...', 'bot');
             const reader = new FileReader();
             reader.onloadend = () => {
               const b64 = String(reader.result || '').split(',')[1] || '';
@@ -2854,10 +2946,12 @@
         };
         opsRecog.onresult = (ev) => {
           let interim = '';
-          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          // Android puede volver a emitir los resultados finales de la misma frase.
+          opsFinalTranscript = '';
+          for (let i = 0; i < ev.results.length; i++) {
             const chunk = ev.results[i][0]?.transcript || '';
             if (ev.results[i].isFinal) opsFinalTranscript = (opsFinalTranscript + ' ' + chunk).trim();
-            else interim += chunk;
+            else interim += ' ' + chunk;
           }
           const preview = (opsFinalTranscript + ' ' + interim).trim();
           if (preview) {
