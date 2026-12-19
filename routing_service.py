@@ -501,22 +501,32 @@ def build_optimized_route(
     persist_order: bool = True,
     departure_time: str = "",
     use_live_osrm: bool = True,
+    origin_override: dict | None = None,
 ) -> dict:
-    origin_lat = float(settings.get("origin_lat") or -31.4626313)
-    origin_lng = float(settings.get("origin_lng") or -64.1537029)
-    origin_address = settings.get("origin_address") or "Misswapas, Córdoba, Argentina"
+    base_lat = float(settings.get("origin_lat") or -31.4626313)
+    base_lng = float(settings.get("origin_lng") or -64.1537029)
+    base_address = settings.get("origin_address") or "Misswapas, Córdoba, Argentina"
+
+    using_gps = False
+    if origin_override and origin_override.get("lat") is not None and origin_override.get("lng") is not None:
+        start_lat = float(origin_override["lat"])
+        start_lng = float(origin_override["lng"])
+        start_address = (origin_override.get("address") or "Mi ubicación actual (GPS)").strip()
+        using_gps = True
+    else:
+        start_lat, start_lng, start_address = base_lat, base_lng, base_address
 
     active = [d for d in deliveries if d.get("status") in ("pendiente", "en_camino")]
     located = [d for d in active if d.get("lat") is not None and d.get("lng") is not None]
     unlocated = [d for d in active if d.get("lat") is None or d.get("lng") is None]
 
-    ordered = _order_stops_time_aware(origin_lat, origin_lng, located)
+    ordered = _order_stops_time_aware(start_lat, start_lng, located)
     manual_dep_min = _parse_hhmm_to_min(departure_time)
 
     # Split into real shifts when there's a big forced idle gap (unless user manually forced a single departure)
     shifts_raw = _split_into_real_shifts(
-        origin_lat,
-        origin_lng,
+        start_lat,
+        start_lng,
         ordered,
         force_single_shift=(manual_dep_min is not None),
     )
@@ -535,11 +545,15 @@ def build_optimized_route(
     last_return_km = 0.0
     last_return_min = 0
 
-    origin_coord = f"{origin_lat:.6f},{origin_lng:.6f}"
-
     for shift_idx, shift_stops in enumerate(shifts_raw, start=1):
-        # Points for this shift: Origin -> stop_1 -> ... -> stop_n -> Origin
-        pts = [(origin_lat, origin_lng)] + [(s["lat"], s["lng"]) for s in shift_stops] + [(origin_lat, origin_lng)]
+        # Salida 1 usa GPS actual si está activo; salidas posteriores salen desde la base (Misswapas).
+        # El regreso siempre es a la base (Misswapas).
+        s_origin_lat = start_lat if shift_idx == 1 else base_lat
+        s_origin_lng = start_lng if shift_idx == 1 else base_lng
+        s_origin_address = start_address if shift_idx == 1 else base_address
+        s_origin_coord = f"{s_origin_lat:.6f},{s_origin_lng:.6f}"
+
+        pts = [(s_origin_lat, s_origin_lng)] + [(s["lat"], s["lng"]) for s in shift_stops] + [(base_lat, base_lng)]
         osrm_data = _fetch_osrm_route(pts) if use_live_osrm else None
 
         if osrm_data and len(osrm_data["legs"]) == len(pts) - 1:
@@ -554,8 +568,8 @@ def build_optimized_route(
 
         stop_drive_mins = [pair[1] for pair in shift_leg_pairs[:-1]]
         shift_dep_min = _compute_optimal_departure(
-            origin_lat,
-            origin_lng,
+            s_origin_lat,
+            s_origin_lng,
             shift_stops,
             stop_drive_mins,
             manual_dep_min=manual_dep_min if shift_idx == 1 else None,
@@ -631,8 +645,8 @@ def build_optimized_route(
         last_return_min = return_min
 
         # Split shift into Google Maps URL chunks if > 10 stops
-        chunk_origin_coord = origin_coord
-        chunk_origin_label = origin_address
+        chunk_origin_coord = s_origin_coord
+        chunk_origin_label = s_origin_address
         for i in range(0, len(shift_enriched), MAX_STOPS_PER_GMAPS_LEG):
             chunk = shift_enriched[i : i + MAX_STOPS_PER_GMAPS_LEG]
             sub_tag = f" · Parte {(i // MAX_STOPS_PER_GMAPS_LEG) + 1}" if len(shift_enriched) > MAX_STOPS_PER_GMAPS_LEG else ""
@@ -664,9 +678,15 @@ def build_optimized_route(
 
     return {
         "origin": {
-            "address": origin_address,
-            "lat": origin_lat,
-            "lng": origin_lng,
+            "address": start_address,
+            "lat": start_lat,
+            "lng": start_lng,
+            "is_gps": using_gps,
+        },
+        "base": {
+            "address": base_address,
+            "lat": base_lat,
+            "lng": base_lng,
         },
         "routing_provider": routing_provider,
         "shift_count": len(shifts_raw),

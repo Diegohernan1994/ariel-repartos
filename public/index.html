@@ -867,10 +867,15 @@
             </label>
             <button type="button" id="btn-clear-route" class="btn btn-outline">Limpiar recorrido</button>
             <button type="button" id="btn-archive-day-route" class="btn btn-outline">Archivar día</button>
+            <button type="button" id="btn-optimize-gps" class="btn btn-accent">Desde mi ubicación (GPS)</button>
             <button type="button" id="btn-optimize-route" class="btn btn-primary">Calcular recorrido ahora</button>
           </div>
         </div>
 
+        <div id="route-gps-banner" class="status-line ok hidden" style="margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span id="route-gps-text">Saliendo desde tu ubicación GPS actual.</span>
+          <button type="button" id="btn-gps-reset" class="btn btn-outline btn-sm">Volver a salir de Misswapas</button>
+        </div>
         <div id="route-legs"></div>
         <div id="route-approx-alert" class="status-line hidden" style="background:#fffbeb; color:#92400e; border:1px solid #fcd34d; margin-bottom:12px;"></div>
         <div id="route-unlocated" class="status-line err hidden" style="margin-bottom:12px;"></div>
@@ -1152,6 +1157,7 @@
         deliveries: [],
         settings: {},
         route: null,
+        gpsOrigin: null,
         map: null,
         mapLayer: null,
       };
@@ -1922,12 +1928,30 @@
         ensureMap(route.origin.lat, route.origin.lng);
         state.mapLayer.clearLayers();
         const allBoundsPts = [[route.origin.lat, route.origin.lng]];
-        L.circleMarker([route.origin.lat, route.origin.lng], {
-          radius: 8,
-          color: '#111827',
-          fillColor: '#111827',
-          fillOpacity: 1,
-        }).bindPopup(`<strong>Base de salida</strong><br>${esc(route.origin.address)}`).addTo(state.mapLayer);
+        if (route.origin.is_gps) {
+          L.circleMarker([route.origin.lat, route.origin.lng], {
+            radius: 9,
+            color: '#047857',
+            fillColor: '#10b981',
+            fillOpacity: 1,
+          }).bindPopup('<strong>Tu ubicación actual (GPS)</strong>').addTo(state.mapLayer);
+          if (route.base && route.base.lat != null) {
+            allBoundsPts.push([route.base.lat, route.base.lng]);
+            L.circleMarker([route.base.lat, route.base.lng], {
+              radius: 7,
+              color: '#111827',
+              fillColor: '#111827',
+              fillOpacity: 1,
+            }).bindPopup(`<strong>Base de regreso</strong><br>${esc(route.base.address)}`).addTo(state.mapLayer);
+          }
+        } else {
+          L.circleMarker([route.origin.lat, route.origin.lng], {
+            radius: 8,
+            color: '#111827',
+            fillColor: '#111827',
+            fillOpacity: 1,
+          }).bindPopup(`<strong>Base de salida</strong><br>${esc(route.origin.address)}`).addTo(state.mapLayer);
+        }
 
         // Dibujar trazado real por calles (OSRM) por cada salida, o fallback a línea directa
         if (Array.isArray(route.geometries) && route.geometries.length) {
@@ -1967,6 +1991,20 @@
         setTimeout(() => state.map.invalidateSize(), 150);
       }
 
+      function syncGpsBanner() {
+        const banner = document.getElementById('route-gps-banner');
+        const txt = document.getElementById('route-gps-text');
+        if (!banner) return;
+        if (state.gpsOrigin) {
+          banner.classList.remove('hidden');
+          if (txt) {
+            txt.textContent = `Saliendo desde tu ubicación GPS actual (${state.gpsOrigin.lat.toFixed(5)}, ${state.gpsOrigin.lng.toFixed(5)}). Regreso final a Misswapas.`;
+          }
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
       async function optimizeRoute() {
         switchTab('ruta');
         const summaryEl = document.getElementById('route-summary-text');
@@ -1974,9 +2012,15 @@
         const manualDep = depInput ? depInput.value.trim() : '';
         summaryEl.textContent = 'Optimizando paradas por franja horaria y distancia...';
         try {
+          const payload = { date: state.date, departure_time: manualDep };
+          if (state.gpsOrigin) {
+            payload.origin_lat = state.gpsOrigin.lat;
+            payload.origin_lng = state.gpsOrigin.lng;
+            payload.origin_label = state.gpsOrigin.label;
+          }
           const data = await api('/api/route/optimize', {
             method: 'POST',
-            body: JSON.stringify({ date: state.date, departure_time: manualDep }),
+            body: JSON.stringify(payload),
           });
           renderRouteFromData(data.route);
           await loadDeliveries();
@@ -1984,6 +2028,37 @@
           summaryEl.textContent = 'Error: ' + err.message;
         }
       }
+
+      document.getElementById('btn-optimize-gps')?.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          alert('Tu navegador no soporta geolocalización GPS.');
+          return;
+        }
+        const summaryEl = document.getElementById('route-summary-text');
+        summaryEl.textContent = 'Obteniendo tu ubicación GPS actual...';
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            state.gpsOrigin = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              label: 'Mi ubicación actual (GPS)',
+            };
+            syncGpsBanner();
+            optimizeRoute();
+          },
+          (err) => {
+            summaryEl.textContent = 'No se pudo obtener tu GPS (' + (err.message || 'permiso denegado') + ').';
+            alert('Permití el acceso a la ubicación en tu celular/navegador para rearmar desde donde estás.');
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        );
+      });
+
+      document.getElementById('btn-gps-reset')?.addEventListener('click', () => {
+        state.gpsOrigin = null;
+        syncGpsBanner();
+        optimizeRoute();
+      });
 
       document.getElementById('btn-optimize-route').addEventListener('click', optimizeRoute);
       document.getElementById('btn-quick-optimize').addEventListener('click', optimizeRoute);
@@ -2385,13 +2460,19 @@
         appendOpsMsg(clean, 'user');
         const depInput = document.getElementById('route-departure-time');
         try {
+          const cmdPayload = {
+            date: state.date,
+            text: clean,
+            departure_time: depInput ? depInput.value.trim() : '',
+          };
+          if (state.gpsOrigin) {
+            cmdPayload.origin_lat = state.gpsOrigin.lat;
+            cmdPayload.origin_lng = state.gpsOrigin.lng;
+            cmdPayload.origin_label = state.gpsOrigin.label;
+          }
           const res = await api('/api/assistant/command', {
             method: 'POST',
-            body: JSON.stringify({
-              date: state.date,
-              text: clean,
-              departure_time: depInput ? depInput.value.trim() : '',
-            }),
+            body: JSON.stringify(cmdPayload),
           });
           appendOpsMsg(res.reply || 'Listo, recorrido actualizado.', 'bot');
           if (res.route) {

@@ -187,6 +187,7 @@ def execute_assistant_command(
     date_str: str,
     settings: dict,
     departure_time: str = "",
+    origin_override: dict | None = None,
 ) -> dict:
     target_date = (date_str or today_cordoba()).strip()
     deliveries = list_deliveries(target_date)
@@ -307,6 +308,7 @@ def execute_assistant_command(
         settings,
         persist_order=True,
         departure_time=departure_time,
+        origin_override=origin_override,
     )
 
     if actions_done:

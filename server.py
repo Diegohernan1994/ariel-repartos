@@ -281,6 +281,16 @@ class RepartosHandler(BaseHTTPRequestHandler):
             settings = get_settings()
             date_str = (body.get("date") or today_cordoba()).strip()
             departure_time = (body.get("departure_time") or "").strip()
+            origin_override = None
+            if body.get("origin_lat") is not None and body.get("origin_lng") is not None:
+                try:
+                    origin_override = {
+                        "lat": float(body["origin_lat"]),
+                        "lng": float(body["origin_lng"]),
+                        "address": (body.get("origin_label") or "Mi ubicación actual (GPS)").strip(),
+                    }
+                except Exception:
+                    origin_override = None
             deliveries = list_deliveries(date_str)
             # Attempt geocoding for any pending unlocated stop first
             for d in deliveries:
@@ -307,6 +317,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 settings,
                 persist_order=True,
                 departure_time=departure_time,
+                origin_override=origin_override,
             )
             self._send_json({"date": date_str, "route": route})
             return
@@ -315,6 +326,16 @@ class RepartosHandler(BaseHTTPRequestHandler):
             settings = get_settings()
             date_str = (body.get("date") or today_cordoba()).strip()
             departure_time = (body.get("departure_time") or "").strip()
+            origin_override = None
+            if body.get("origin_lat") is not None and body.get("origin_lng") is not None:
+                try:
+                    origin_override = {
+                        "lat": float(body["origin_lat"]),
+                        "lng": float(body["origin_lng"]),
+                        "address": (body.get("origin_label") or "Mi ubicación actual (GPS)").strip(),
+                    }
+                except Exception:
+                    origin_override = None
             text = (body.get("text") or "").strip()
             audio_b64 = (body.get("audio_base64") or "").strip()
             audio_mime = (body.get("audio_mime") or "audio/webm").strip()
@@ -337,6 +358,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 date_str=date_str,
                 settings=settings,
                 departure_time=departure_time,
+                origin_override=origin_override,
             )
             result["transcript"] = transcript
             self._send_json(result)

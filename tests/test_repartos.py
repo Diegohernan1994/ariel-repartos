@@ -275,6 +275,28 @@ class TestArielRepartos(unittest.TestCase):
         self.assertEqual(res_deliv["route"]["total_stops"], 1)
         self.assertEqual(res_deliv["route"]["ordered_stops"][0]["id"], d3["id"])
 
+    def test_route_with_gps_origin_override(self):
+        settings = db.get_settings()
+        stops = [
+            db.create_delivery(
+                {
+                    "delivery_date": "2026-12-19",
+                    "address_raw": "Av. Colón 2450",
+                    "lat": -31.404,
+                    "lng": -64.212,
+                    "geocode_status": "ok",
+                    "time_from": "10:00",
+                    "time_to": "12:00",
+                    "time_slot": "manana",
+                }
+            )
+        ]
+        gps = {"lat": -31.420000, "lng": -64.190000, "address": "Mi ubicación actual (GPS)"}
+        route = build_optimized_route(stops, settings, persist_order=False, use_live_osrm=False, origin_override=gps)
+        self.assertTrue(route["origin"]["is_gps"])
+        self.assertIn("origin=-31.420000,-64.190000", route["legs"][0]["google_maps_url"])
+        self.assertEqual(route["base"]["address"], "Misswapas, Córdoba, Argentina")
+
 
 if __name__ == "__main__":
     unittest.main()
