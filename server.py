@@ -115,6 +115,8 @@ class RepartosHandler(BaseHTTPRequestHandler):
                     {
                         "label": leg["label"],
                         "departure_time": leg["departure_time"],
+                        "departure_window_from": leg.get("departure_window_from", leg["departure_time"]),
+                        "departure_window_to": leg.get("departure_window_to", leg["departure_time"]),
                         "return_time": leg["return_time"],
                         "duration_label": leg["duration_label"],
                     }

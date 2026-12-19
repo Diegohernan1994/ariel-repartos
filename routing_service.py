@@ -397,6 +397,39 @@ def _compute_optimal_departure(
     return dep
 
 
+def _compute_departure_window(
+    stops: list[dict],
+    leg_durations: list[int],
+    chosen_dep_min: int,
+) -> tuple[int, int]:
+    """Compute [earliest_ok, latest_ok] departure time window for a shift so all stops stay within their time windows."""
+    if not stops:
+        return chosen_dep_min, chosen_dep_min + 15
+
+    cum_offset = 0
+    latest_feasible = 23 * 60
+    for i, st in enumerate(stops):
+        cum_offset += leg_durations[i]
+        _, wt = _stop_window(st)
+        latest_feasible = min(latest_feasible, wt - cum_offset)
+        cum_offset += DWELL_MINUTES
+
+    wf0, _ = _stop_window(stops[0])
+    earliest_for_stop0 = wf0 - leg_durations[0]
+
+    # Franja cómoda: desde 15 min antes de la salida óptima (sin salir antes que abra parada 1)
+    # hasta la hora más tardía segura (redondeado a 5 min)
+    win_from = max(6 * 60, earliest_for_stop0, chosen_dep_min - 15)
+    win_to = max(chosen_dep_min, int((latest_feasible - 5) // 5) * 5)
+    win_from = int(win_from // 5) * 5
+    if win_to <= win_from:
+        win_to = win_from + 10
+    # Evitar franjas absurdamente anchas (> 60 min): acotar a máx 60 min desde win_from
+    if win_to - win_from > 60:
+        win_to = win_from + 60
+    return win_from, win_to
+
+
 def build_google_maps_leg_url(origin_coord: str, stops: list[dict]) -> str:
     """Build a direct Google Maps navigation URL for up to 10 stops (9 waypoints + 1 destination)."""
     if not stops:
@@ -527,6 +560,9 @@ def build_optimized_route(
             stop_drive_mins,
             manual_dep_min=manual_dep_min if shift_idx == 1 else None,
         )
+        dep_win_from, dep_win_to = _compute_departure_window(shift_stops, stop_drive_mins, shift_dep_min)
+        dep_win_from_str = _min_to_hhmm(dep_win_from)
+        dep_win_to_str = _min_to_hhmm(dep_win_to)
 
         cur_clock = shift_dep_min
         shift_km = 0.0
@@ -608,6 +644,9 @@ def build_optimized_route(
                     "label": f"{shift_name} (Paradas {chunk[0]['route_order']} a {chunk[-1]['route_order']})",
                     "origin_label": chunk_origin_label,
                     "departure_time": _min_to_hhmm(shift_dep_min) if i == 0 else chunk[0]["eta_time"],
+                    "departure_window_from": dep_win_from_str if i == 0 else chunk[0]["eta_time"],
+                    "departure_window_to": dep_win_to_str if i == 0 else chunk[0]["eta_time"],
+                    "departure_window_label": f"Salir entre {dep_win_from_str} y {dep_win_to_str} hs" if i == 0 else f"Continuar aprox. {chunk[0]['eta_time']} hs",
                     "return_time": _min_to_hhmm(shift_return_min),
                     "duration_minutes": shift_active_min,
                     "duration_label": _fmt_duration(shift_active_min),

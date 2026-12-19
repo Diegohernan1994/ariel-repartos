@@ -1272,8 +1272,13 @@
         if (shifts.length > 1) {
           titleEl.textContent = `${shifts.length} salidas · ${rs.estimated_duration_label || ''} reales`;
           subEl.textContent = shifts
-            .map((sh, i) => `S${i + 1}: ${sh.departure_time}–${sh.return_time} (${sh.duration_label})`)
+            .map((sh, i) => `S${i + 1}: salir ${sh.departure_window_from || sh.departure_time}–${sh.departure_window_to || sh.departure_time} (vuelta ${sh.return_time})`)
             .join(' · ');
+        } else if (shifts.length === 1) {
+          const sh = shifts[0];
+          titleEl.textContent = `Salir ${sh.departure_window_from || rs.suggested_departure}–${sh.departure_window_to || rs.suggested_departure} hs`;
+          const shortOrigin = String(rs.origin_address || 'base').split(',')[0];
+          subEl.textContent = `Regreso aprox. ${rs.estimated_return_time} hs a ${shortOrigin} · Duración: ${rs.estimated_duration_label || ''}`;
         } else {
           titleEl.textContent = `Salida ${rs.suggested_departure} hs · Regreso ${rs.estimated_return_time} hs`;
           const shortOrigin = String(rs.origin_address || 'base').split(',')[0];
@@ -1828,6 +1833,8 @@
           shifts: (route.legs || []).map((leg) => ({
             label: leg.label,
             departure_time: leg.departure_time,
+            departure_window_from: leg.departure_window_from,
+            departure_window_to: leg.departure_window_to,
             return_time: leg.return_time,
             duration_label: leg.duration_label,
           })),
@@ -1860,9 +1867,13 @@
               <div class="leg-card" style="border-left:4px solid ${c};">
                 <div>
                   <div class="crm-title">${esc(leg.label)}</div>
+                  <div class="pill-row" style="margin-top:4px; margin-bottom:4px;">
+                    <span class="pill pill-blue">${esc(leg.departure_window_label || ('Salir ' + leg.departure_time + ' hs'))}</span>
+                    <span class="pill">Duración: ${esc(leg.duration_label || '')}</span>
+                    <span class="pill">Regreso aprox: ${esc(leg.return_time)} hs</span>
+                  </div>
                   <div class="crm-sub">
-                    <strong>Salir ${esc(leg.departure_time)} hs</strong> → Regreso a base <strong>${esc(leg.return_time)} hs</strong> ·
-                    Duración: <strong>${esc(leg.duration_label || '')}</strong> · ${leg.km || 0} km · ${leg.stop_count} parada(s)
+                    ${leg.km || 0} km por calle · ${leg.stop_count} parada(s) · Entregas aprox. ${esc(leg.eta_start)} a ${esc(leg.eta_end)} hs
                   </div>
                 </div>
                 <a href="${leg.google_maps_url}" target="_blank" rel="noopener" class="btn btn-primary">
