@@ -18,6 +18,11 @@ DEFAULT_SETTINGS = {
     "ai_model": "gpt-4o-mini",
     "telegram_bot_token": "",
     "telegram_allowed_chat_ids": "",
+    "support_email": "ctapls2021@gmail.com",
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_user": "",
+    "smtp_pass": "",
 }
 
 
@@ -117,6 +122,23 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS support_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                category TEXT NOT NULL DEFAULT 'Soporte',
+                description TEXT NOT NULL,
+                context_detail TEXT NOT NULL DEFAULT '',
+                app_date TEXT NOT NULL DEFAULT '',
+                device_info TEXT NOT NULL DEFAULT '',
+                attachments_count INTEGER NOT NULL DEFAULT 0,
+                target_email TEXT NOT NULL DEFAULT 'ctapls2021@gmail.com',
+                email_sent INTEGER NOT NULL DEFAULT 0,
+                email_error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
         for key, default_val in DEFAULT_SETTINGS.items():
             cur = conn.execute("SELECT 1 FROM settings WHERE key = ?", (key,)).fetchone()
             if not cur:
@@ -163,6 +185,11 @@ def get_settings() -> dict:
         "google_maps_api_key": "GOOGLE_MAPS_API_KEY",
         "telegram_bot_token": "TELEGRAM_BOT_TOKEN",
         "telegram_allowed_chat_ids": "TELEGRAM_ALLOWED_CHAT_IDS",
+        "support_email": "SUPPORT_EMAIL",
+        "smtp_host": "SMTP_HOST",
+        "smtp_port": "SMTP_PORT",
+        "smtp_user": "SMTP_USER",
+        "smtp_pass": "SMTP_PASS",
     }
     for k, env_name in env_map.items():
         if not result.get(k) and os.environ.get(env_name):
@@ -503,3 +530,56 @@ def save_cached_geocode(query_key: str, formatted_address: str, locality: str, l
             (query_key, formatted_address, locality, float(lat), float(lng), provider, now_iso()),
         )
         conn.commit()
+
+
+def create_support_report(data: dict) -> dict:
+    init_db()
+    ts = now_iso()
+    fields = {
+        "category": (data.get("category") or "Soporte").strip(),
+        "description": (data.get("description") or "").strip(),
+        "context_detail": (data.get("context_detail") or "").strip(),
+        "app_date": (data.get("app_date") or "").strip(),
+        "device_info": (data.get("device_info") or "").strip(),
+        "attachments_count": int(data.get("attachments_count") or 0),
+        "target_email": (data.get("target_email") or "ctapls2021@gmail.com").strip(),
+        "email_sent": int(data.get("email_sent") or 0),
+        "email_error": (data.get("email_error") or "").strip(),
+        "created_at": ts,
+    }
+    cols = ", ".join(fields.keys())
+    placeholders = ", ".join(["?"] * len(fields))
+    with get_conn() as conn:
+        cur = conn.execute(
+            f"INSERT INTO support_reports ({cols}) VALUES ({placeholders})",
+            tuple(fields.values()),
+        )
+        new_id = cur.lastrowid
+        row = conn.execute("SELECT * FROM support_reports WHERE id = ?", (new_id,)).fetchone()
+        conn.commit()
+    return _row_to_dict(row)
+
+
+def update_support_report(report_id: int, patch: dict) -> dict | None:
+    init_db()
+    allowed = {"email_sent", "email_error"}
+    updates = {k: patch[k] for k in allowed if k in patch}
+    if not updates:
+        return None
+    set_clause = ", ".join([f"{k} = ?" for k in updates.keys()])
+    values = list(updates.values()) + [int(report_id)]
+    with get_conn() as conn:
+        conn.execute(f"UPDATE support_reports SET {set_clause} WHERE id = ?", values)
+        row = conn.execute("SELECT * FROM support_reports WHERE id = ?", (int(report_id),)).fetchone()
+        conn.commit()
+    return _row_to_dict(row) if row else None
+
+
+def list_support_reports(limit: int = 50) -> list[dict]:
+    init_db()
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM support_reports ORDER BY id DESC LIMIT ?",
+            (int(limit),),
+        ).fetchall()
+    return [_row_to_dict(r) for r in rows]

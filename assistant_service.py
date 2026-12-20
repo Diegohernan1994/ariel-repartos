@@ -601,13 +601,51 @@ def execute_assistant_command(
         active = fast_preview["ordered_stops"] + fast_preview["unlocated_stops"]
         deliveries = active + finished
 
-    def answer(reply, *, show_maps=False, stop=None, needs_input=False, link=True):
+    def answer(reply, *, show_maps=False, stop=None, needs_input=False, link=True, start_support=False):
         return {
             "ok": True, "engine": "heuristic", "reply": reply, "actions_done": [],
             "show_route_links": show_maps, "map_stop": stop if link else None, "needs_input": needs_input,
             "stop_id": stop["id"] if stop else None,
+            "start_support": start_support,
             "route": fast_preview,
         }
+
+    # Si el usuario reporta un error, pide una mejora/nueva función o pide soporte para Diego
+    if any(
+        k in low_norm
+        for k in (
+            "soporte",
+            "reportar",
+            "reporte a diego",
+            "avisar a diego",
+            "mail a diego",
+            "correo a diego",
+            "nueva funcion",
+            "nueva seccion",
+            "agregar una seccion",
+            "agregar seccion",
+            "agregar una funcion",
+            "necesito una mejora",
+            "una mejora",
+            "sugerencia",
+            "esta funcionando mal",
+            "funciona mal",
+            "anda mal",
+            "hay un error",
+            "tiene un error",
+            "encontre un error",
+            "tira error",
+            "da error",
+            "no funciona bien",
+            "bug",
+        )
+    ):
+        return answer(
+            "Si notás que se necesita una mejora, querés una nueva función o algo está funcionando mal, "
+            "te hago unas preguntas rápidas y le envío a Diego todo el detalle por mail (podés subir capturas desde acá).",
+            needs_input=True,
+            start_support=True,
+        )
 
     # Las consultas simples no necesitan IA, tiempos de viaje en vivo ni escrituras.
     words = " ".join(re.findall(r"\w+", low_norm))

@@ -380,7 +380,7 @@
     .modal-head h3 { margin: 0; font-size: 16px; }
 
   </style>
-  <link rel="stylesheet" href="/agent.css?v=8" />
+  <link rel="stylesheet" href="/agent.css?v=9" />
 </head>
 <body class="agent-home">
   <header class="topbar">
@@ -575,8 +575,13 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg>
             <span>Links de Maps</span>
           </button>
+          <button type="button" id="agent-support">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg>
+            <span>Soporte / Mejoras</span>
+          </button>
         </div>
         <div class="agent-composer">
+          <input type="file" id="support-file-input" accept="image/*" multiple class="hidden" />
           <div id="ops-voice-live" class="hidden" role="status"></div>
           <div id="ops-tools" class="hidden">
             <button type="button" id="ops-manual">Cargar con formulario</button>
@@ -588,6 +593,7 @@
             <button type="button" data-ops="Quiero marcar una entrega como entregada">Marcar entregada</button>
             <button type="button" data-ops="Quiero cancelar una entrega">Cancelar entrega</button>
             <button type="button" id="ops-audio">Grabar audio largo</button>
+            <button type="button" id="ops-support">Reportar error o pedir mejora</button>
           </div>
           <form id="ops-form">
             <button type="button" id="ops-plus" aria-label="Más acciones" aria-expanded="false" aria-controls="ops-tools">
@@ -898,6 +904,31 @@
             </div>
             <div class="field field-full">
               <div id="cfg-tg-status" class="status-line">Estado del bot de Telegram: sin configurar.</div>
+            </div>
+            <div class="field field-full" style="border-top:1px solid #e5e7eb; padding-top:12px; margin-top:4px;">
+              <strong style="font-size:13px; color:#111827;">Soporte y mejoras por correo (envío a Diego)</strong>
+            </div>
+            <div class="field">
+              <label for="cfg-support-email">Correo destino de reportes</label>
+              <input type="text" id="cfg-support-email" placeholder="ctapls2021@gmail.com" />
+            </div>
+            <div class="field">
+              <label for="cfg-smtp-user">Usuario SMTP / Gmail remitente</label>
+              <input type="text" id="cfg-smtp-user" placeholder="ctapls2021@gmail.com" />
+            </div>
+            <div class="field">
+              <label for="cfg-smtp-pass">Contraseña de aplicación SMTP (Gmail)</label>
+              <input type="password" id="cfg-smtp-pass" autocomplete="new-password" placeholder="xxxx xxxx xxxx xxxx" />
+            </div>
+            <div class="field">
+              <label for="cfg-smtp-host">Servidor SMTP y puerto</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="cfg-smtp-host" placeholder="smtp.gmail.com" style="flex:1;" />
+                <input type="number" id="cfg-smtp-port" placeholder="587" style="width:92px;" />
+              </div>
+            </div>
+            <div class="field field-full">
+              <div id="cfg-smtp-status" class="status-line">Correo de soporte sin configurar (los reportes igual se guardan en la base).</div>
             </div>
             <div class="field field-full" style="display:flex; gap:10px; align-items:center;">
               <button type="submit" class="btn btn-primary">Guardar configuración</button>
@@ -2324,6 +2355,19 @@
           : 'Modo local activo. Configurá una clave para consultas con IA.';
         document.getElementById('cfg-tg-token').value = s.telegram_bot_token || '';
         document.getElementById('cfg-tg-chats').value = s.telegram_allowed_chat_ids || '';
+        document.getElementById('cfg-support-email').value = s.support_email || 'ctapls2021@gmail.com';
+        document.getElementById('cfg-smtp-user').value = s.smtp_user || '';
+        document.getElementById('cfg-smtp-pass').value = s.smtp_pass || '';
+        document.getElementById('cfg-smtp-host').value = s.smtp_host || 'smtp.gmail.com';
+        document.getElementById('cfg-smtp-port').value = s.smtp_port || 587;
+        const smtpBox = document.getElementById('cfg-smtp-status');
+        if (s.smtp_user && s.smtp_pass_set) {
+          smtpBox.className = 'status-line ok';
+          smtpBox.textContent = `Correo de soporte activo: enviará reportes desde ${s.smtp_user} hacia ${s.support_email || 'ctapls2021@gmail.com'}.`;
+        } else {
+          smtpBox.className = 'status-line';
+          smtpBox.textContent = `Falta cargar usuario y contraseña de aplicación SMTP para enviar mails a ${s.support_email || 'ctapls2021@gmail.com'}.`;
+        }
 
         const tgSt = s.telegram_status || {};
         const tgBox = document.getElementById('cfg-tg-status');
@@ -2360,6 +2404,11 @@
               ai_model: document.getElementById('cfg-ai-model').value.trim(),
               telegram_bot_token: document.getElementById('cfg-tg-token').value.trim(),
               telegram_allowed_chat_ids: document.getElementById('cfg-tg-chats').value.trim(),
+              support_email: document.getElementById('cfg-support-email').value.trim() || 'ctapls2021@gmail.com',
+              smtp_user: document.getElementById('cfg-smtp-user').value.trim(),
+              smtp_pass: document.getElementById('cfg-smtp-pass').value.trim(),
+              smtp_host: document.getElementById('cfg-smtp-host').value.trim() || 'smtp.gmail.com',
+              smtp_port: Number(document.getElementById('cfg-smtp-port').value || 587),
             }),
           });
           msg.textContent = 'Configuración guardada.';
@@ -2663,6 +2712,7 @@
       function resetChat() {
         cancelVoice();
         closeTools();
+        clearSupportFlow();
         opsHistory.length = 0;
         opsMessages.replaceChildren();
         agent.classList.remove('in-chat');
@@ -2777,9 +2827,15 @@
             appendOpsRouteLinks(res.route, collapse);
           }
           opsMessages.scrollTop += answer.getBoundingClientRect().top - opsMessages.getBoundingClientRect().top - 12;
-          if (res.needs_input) setAgentState('needs-input', 'Te leo');
-          else if (changed) setAgentState('complete', 'Listo');
-          else setAgentState('idle', res.engine === 'openai' ? 'Asistente · OpenAI' : 'Asistente');
+          if (res.start_support) {
+            startSupportFlow(false);
+          } else if (res.needs_input) {
+            setAgentState('needs-input', 'Te leo');
+          } else if (changed) {
+            setAgentState('complete', 'Listo');
+          } else {
+            setAgentState('idle', res.engine === 'openai' ? 'Asistente · OpenAI' : 'Asistente');
+          }
           if (changed) {
             if (res.route) renderRouteFromData(res.route);
             await refreshDashboard();
@@ -2795,9 +2851,301 @@
         }
       }
 
+      // === FLUJO GUIADO DE SOPORTE / MEJORAS CON CAPTURAS A DIEGO ===
+      const supportFileInput = document.getElementById('support-file-input');
+      const supportFlow = {
+        active: false,
+        step: '',
+        category: '',
+        description: '',
+        context_detail: '',
+        attachments: [],
+        thumbsEl: null,
+        sendBtn: null,
+      };
+
+      function clearSupportFlow() {
+        supportFlow.active = false;
+        supportFlow.step = '';
+        supportFlow.category = '';
+        supportFlow.description = '';
+        supportFlow.context_detail = '';
+        supportFlow.attachments = [];
+        supportFlow.thumbsEl = null;
+        supportFlow.sendBtn = null;
+        if (supportFileInput) supportFileInput.value = '';
+      }
+
+      function appendSupportChoices(options, onSelect) {
+        const card = document.createElement('div');
+        card.className = 'ops-msg ops-msg-bot support-card';
+        const row = document.createElement('div');
+        row.className = 'support-choices';
+        options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = opt.label;
+          if (opt.primary) btn.className = 'support-primary';
+          btn.addEventListener('click', () => {
+            row.querySelectorAll('button').forEach(b => { b.disabled = true; });
+            onSelect(opt.value, opt.label);
+          });
+          row.appendChild(btn);
+        });
+        card.appendChild(row);
+        opsMessages.appendChild(card);
+        opsMessages.scrollTop = opsMessages.scrollHeight;
+      }
+
+      function renderSupportThumbs() {
+        const box = supportFlow.thumbsEl;
+        if (!box) return;
+        box.replaceChildren();
+        supportFlow.attachments.forEach((att, idx) => {
+          const item = document.createElement('div');
+          item.className = 'support-thumb';
+          const img = document.createElement('img');
+          img.src = att.previewUrl;
+          img.alt = att.filename;
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.ariaLabel = 'Quitar captura';
+          del.addEventListener('click', () => {
+            supportFlow.attachments.splice(idx, 1);
+            renderSupportThumbs();
+          });
+          item.append(img, del);
+          box.appendChild(item);
+        });
+        if (supportFlow.sendBtn) {
+          const n = supportFlow.attachments.length;
+          supportFlow.sendBtn.textContent = n ? `Enviar a Diego (${n} captura${n > 1 ? 's' : ''})` : 'Enviar reporte a Diego';
+        }
+      }
+
+      function readSupportImage(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('No pude leer la imagen.'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
+            img.onload = () => {
+              const maxSide = 1400;
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (w > maxSide || h > maxSide) {
+                const ratio = Math.min(maxSide / w, maxSide / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+              resolve({
+                filename: (file.name || 'captura.jpg').replace(/\.[^.]+$/, '') + '.jpg',
+                mime: 'image/jpeg',
+                data_base64: dataUrl.split(',')[1] || '',
+                previewUrl: dataUrl,
+              });
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      supportFileInput?.addEventListener('change', async () => {
+        const files = Array.from(supportFileInput.files || []);
+        supportFileInput.value = '';
+        if (!files.length || !supportFlow.active) return;
+        for (const file of files) {
+          if (supportFlow.attachments.length >= 4) {
+            appendOpsMsg('Podés adjuntar hasta 4 capturas por reporte.', 'bot', true);
+            break;
+          }
+          try {
+            const compressed = await readSupportImage(file);
+            supportFlow.attachments.push(compressed);
+          } catch (err) {
+            appendOpsMsg(err.message, 'bot', true);
+          }
+        }
+        renderSupportThumbs();
+      });
+
+      function showSupportAttachmentsStep() {
+        supportFlow.step = 'attachments';
+        appendOpsMsg('4/4 · ¿Querés subir alguna captura de pantalla antes de enviárselo a Diego? Podés adjuntar hasta 4 imágenes o tocar Enviar directo.', 'bot', true);
+        const card = document.createElement('div');
+        card.className = 'ops-msg ops-msg-bot support-card';
+        const thumbs = document.createElement('div');
+        thumbs.className = 'support-thumbs';
+        supportFlow.thumbsEl = thumbs;
+        const row = document.createElement('div');
+        row.className = 'support-choices';
+
+        const uploadBtn = document.createElement('button');
+        uploadBtn.type = 'button';
+        uploadBtn.textContent = 'Subir capturas';
+        uploadBtn.addEventListener('click', () => supportFileInput?.click());
+
+        const sendBtn = document.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'support-primary';
+        sendBtn.textContent = 'Enviar reporte a Diego';
+        supportFlow.sendBtn = sendBtn;
+        sendBtn.addEventListener('click', () => submitSupportFlow());
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = 'Cancelar';
+        cancelBtn.addEventListener('click', () => {
+          clearSupportFlow();
+          setAgentState('idle');
+          appendOpsMsg('Cancelé el reporte. Cuando quieras, retomamos.', 'bot', true);
+        });
+
+        row.append(uploadBtn, sendBtn, cancelBtn);
+        card.append(thumbs, row);
+        opsMessages.appendChild(card);
+        opsMessages.scrollTop = opsMessages.scrollHeight;
+        setAgentState('needs-input', 'Adjuntar capturas');
+      }
+
+      async function submitSupportFlow() {
+        if (!supportFlow.active || opsBusy) return;
+        opsBusy = true;
+        updateComposer();
+        setAgentState('thinking', 'Enviando a Diego…');
+        try {
+          const res = await api('/api/support/report', {
+            method: 'POST',
+            body: JSON.stringify({
+              category: supportFlow.category,
+              description: supportFlow.description,
+              context_detail: supportFlow.context_detail,
+              app_date: state.date,
+              device_info: navigator.userAgent,
+              attachments: supportFlow.attachments.map(a => ({
+                filename: a.filename,
+                mime: a.mime,
+                data_base64: a.data_base64,
+              })),
+            }),
+          });
+          const attTxt = res.attachments_count ? ` con ${res.attachments_count} captura(s)` : '';
+          if (res.email_sent) {
+            appendOpsMsg(`Listo, ya le envié el reporte #${res.report_id} a Diego (${res.target_email})${attTxt}. ¡Gracias por avisar!`, 'bot', true);
+            setAgentState('complete', 'Enviado a Diego');
+          } else {
+            appendOpsMsg(`Guardé el reporte #${res.report_id}${attTxt}, pero no pudo salir el mail automático: ${res.warning || 'revisá SMTP en Configuración.'}`, 'bot', true);
+            setAgentState('needs-input', 'Falta configurar mail');
+          }
+          clearSupportFlow();
+        } catch (err) {
+          setAgentState('error', 'Error al enviar');
+          appendOpsMsg('No pude enviar el reporte: ' + err.message, 'bot', true);
+        } finally {
+          opsBusy = false;
+          updateComposer();
+        }
+      }
+
+      function startSupportFlow(showIntro = true) {
+        closeTools();
+        clearSupportFlow();
+        supportFlow.active = true;
+        supportFlow.step = 'category';
+        agent.classList.add('in-chat');
+        if (showIntro) {
+          appendOpsMsg(
+            'Si notás que se necesita una mejora, querés una nueva función o algo está funcionando mal, te hago unas preguntas rápidas y le envío a Diego todo el detalle por mail (podés subir capturas desde acá).',
+            'bot',
+            true
+          );
+        }
+        appendOpsMsg('1/4 · ¿Qué querés reportarle a Diego?', 'bot', true);
+        appendSupportChoices(
+          [
+            { value: 'Error / Falla', label: 'Error / Algo anda mal' },
+            { value: 'Mejora', label: 'Mejora' },
+            { value: 'Nueva función', label: 'Nueva función' },
+            { value: '__cancel__', label: 'Cancelar' },
+          ],
+          (val, label) => {
+            if (val === '__cancel__') {
+              clearSupportFlow();
+              setAgentState('idle');
+              appendOpsMsg('Listo, cancelé el reporte.', 'bot', true);
+              return;
+            }
+            handleSupportInput(label, val);
+          }
+        );
+        setAgentState('needs-input', 'Soporte a Diego');
+      }
+
+      function handleSupportInput(text, forcedCategory = '') {
+        const clean = text.trim();
+        if (!clean) return;
+        const low = clean.toLowerCase();
+        if (/^(cancelar|salir|dejalo|no importa)$/.test(low)) {
+          appendOpsMsg(clean, 'user', true);
+          clearSupportFlow();
+          setAgentState('idle');
+          appendOpsMsg('Listo, cancelé el reporte. Seguimos con tus repartos.', 'bot', true);
+          return;
+        }
+        appendOpsMsg(clean, 'user', true);
+
+        if (supportFlow.step === 'category') {
+          supportFlow.category = forcedCategory || clean;
+          supportFlow.step = 'description';
+          appendOpsMsg('2/4 · Contame con tus palabras qué pasó o qué necesitás (podés dictar por voz o escribir).', 'bot', true);
+          setAgentState('needs-input', 'Contame el detalle');
+          return;
+        }
+        if (supportFlow.step === 'description') {
+          supportFlow.description = clean;
+          supportFlow.step = 'context';
+          appendOpsMsg('3/4 · ¿En qué pantalla o momento pasa, y cómo te gustaría que funcione?', 'bot', true);
+          appendSupportChoices(
+            [{ value: 'Sin detalle adicional', label: 'Saltar este paso' }],
+            (val) => handleSupportInput(val)
+          );
+          setAgentState('needs-input', 'Un dato más');
+          return;
+        }
+        if (supportFlow.step === 'context') {
+          supportFlow.context_detail = clean;
+          showSupportAttachmentsStep();
+          return;
+        }
+        if (supportFlow.step === 'attachments') {
+          if (/(enviar|listo|sin captura|no|dale|mandar|manda)/.test(low)) {
+            submitSupportFlow();
+          } else {
+            supportFlow.context_detail = (supportFlow.context_detail ? supportFlow.context_detail + '\n' : '') + clean;
+            appendOpsMsg('Sumé ese detalle. Tocá "Subir capturas" si querés agregar imágenes o "Enviar reporte a Diego" para mandarlo.', 'bot', true);
+          }
+        }
+      }
+
+      document.getElementById('agent-support')?.addEventListener('click', () => startSupportFlow(true));
+      document.getElementById('ops-support')?.addEventListener('click', () => startSupportFlow(true));
+
       function sendOpsCommand(text) {
         const clean = text.trim();
-        if (clean) sendOpsPayload({ text: clean }, clean);
+        if (!clean) return;
+        if (supportFlow.active) {
+          handleSupportInput(clean);
+          return;
+        }
+        sendOpsPayload({ text: clean }, clean);
       }
 
       opsPlus.addEventListener('click', () => {

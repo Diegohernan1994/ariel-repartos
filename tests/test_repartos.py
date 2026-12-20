@@ -610,6 +610,45 @@ class TestArielRepartos(unittest.TestCase):
         self.assertEqual(db.get_delivery(d1["id"])["status"], "pendiente")
         self.assertIn("Volví a pendiente", r_reopen["reply"])
 
+    def test_support_flow_detection_and_report_email_building(self):
+        import base64
+        from support_service import build_support_email, submit_support_report
+
+        settings = db.get_settings()
+        r_sup = execute_assistant_command("Hay un error en el mapa y necesito una mejora", "2026-12-20", settings)
+        self.assertTrue(r_sup.get("start_support"))
+        self.assertIn("Diego", r_sup["reply"])
+
+        tiny_png = base64.b64encode(b"\x89PNG\r\n\x1a\nfakeimg").decode("ascii")
+        res = submit_support_report(
+            {
+                "category": "Error / Falla",
+                "description": "Al tocar el botón de mapa no abre la parada 2",
+                "context_detail": "En Android desde el chat",
+                "app_date": "2026-12-20",
+                "device_info": "Android Chrome",
+                "attachments": [{"filename": "captura1.png", "mime": "image/png", "data_base64": tiny_png}],
+            },
+            settings,
+        )
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["target_email"], "ctapls2021@gmail.com")
+        self.assertEqual(res["attachments_count"], 1)
+        self.assertFalse(res["email_sent"])  # Sin SMTP configurado guarda igual en DB
+        saved = db.list_support_reports()
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["attachments_count"], 1)
+
+        msg = build_support_email(
+            saved[0],
+            [{"filename": "captura1.png", "maintype": "image", "subtype": "png", "bytes": b"\x89PNG\r\n\x1a\nfakeimg"}],
+            to_email="ctapls2021@gmail.com",
+            from_email="ctapls2021@gmail.com",
+        )
+        self.assertEqual(msg["To"], "ctapls2021@gmail.com")
+        self.assertIn("Error / Falla", msg["Subject"])
+        self.assertEqual(len(list(msg.iter_attachments())), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

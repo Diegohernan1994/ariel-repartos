@@ -24,6 +24,7 @@ from db import (
     update_settings,
 )
 from routing_service import build_optimized_route, geocode_address
+from support_service import submit_support_report
 from telegram_bot import BOT_STATUS, start_telegram_bot_if_enabled
 from voice_parser import infer_time_slot, parse_deliveries_from_text, transcribe_audio_bytes
 
@@ -184,6 +185,8 @@ class RepartosHandler(BaseHTTPRequestHandler):
             safe["ai_api_key"] = "********" if safe["ai_api_key_set"] else ""
             safe["telegram_bot_token_set"] = bool(s.get("telegram_bot_token"))
             safe["telegram_bot_token"] = _mask_secret(s.get("telegram_bot_token", ""))
+            safe["smtp_pass_set"] = bool(s.get("smtp_pass"))
+            safe["smtp_pass"] = "********" if safe["smtp_pass_set"] else ""
             safe["telegram_status"] = BOT_STATUS
             self._send_json({"settings": safe})
             return
@@ -392,6 +395,17 @@ class RepartosHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": f"No pude procesar la instrucción: {exc}"}, 500)
             return
 
+        if path == "/api/support/report":
+            settings = get_settings()
+            try:
+                result = submit_support_report(body, settings)
+                self._send_json(result, 201)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, 400)
+            except Exception as exc:
+                self._send_json({"error": f"No pude registrar el reporte: {exc}"}, 500)
+            return
+
         if path == "/api/route/clear":
             date_str = (body.get("date") or today_cordoba()).strip()
             count = clear_route_order(date_str)
@@ -440,7 +454,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             patch = dict(body)
             # Don't overwrite secrets with masked placeholders
-            for secret_key in ("google_maps_api_key", "ai_api_key", "telegram_bot_token"):
+            for secret_key in ("google_maps_api_key", "ai_api_key", "telegram_bot_token", "smtp_pass"):
                 if secret_key in patch:
                     val = str(patch[secret_key] or "").strip()
                     if "..." in val or val == "********":
