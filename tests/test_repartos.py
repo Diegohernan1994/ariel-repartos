@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -13,6 +14,9 @@ from voice_parser import parse_deliveries_heuristic
 
 class TestArielRepartos(unittest.TestCase):
     def setUp(self):
+        env = patch.dict(os.environ, {"OPENAI_API_KEY": "", "GEMINI_API_KEY": "", "GOOGLE_MAPS_API_KEY": ""})
+        env.start()
+        self.addCleanup(env.stop)
         self.tmpdir = tempfile.TemporaryDirectory()
         os.environ["DATA_DIR"] = self.tmpdir.name
         db.init_db()
@@ -455,6 +459,83 @@ class TestArielRepartos(unittest.TestCase):
             execute_assistant_command("Ya entregué la parada 1", date, {**settings, "ai_api_key": ""})
         self.assertEqual(db.get_delivery(urgent["id"])["status"], "entregado")
         self.assertEqual(db.get_delivery(first["id"])["status"], "pendiente")
+
+    def test_environment_key_and_model_stay_with_their_provider(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "demo-openai", "GEMINI_API_KEY": ""}):
+            db.update_settings({"ai_provider": "gemini", "ai_model": "gemini-2.5-flash"})
+            settings = db.get_settings()
+            self.assertEqual((settings["ai_provider"], settings["ai_model"]), ("openai", "gpt-4o-mini"))
+            with patch("assistant_service.urllib.request.urlopen") as remote:
+                response = {"actions": [], "reply_note": "El recorrido sigue igual."}
+                remote.return_value.__enter__.return_value.read.return_value = json.dumps({
+                    "choices": [{"message": {"content": json.dumps(response)}}]
+                }).encode()
+                result = execute_assistant_command("¿Cómo está el recorrido?", "2026-12-19", settings,
+                    history=[{"role": "user", "text": "Necesito organizar mis horarios."}])
+                req = remote.call_args.args[0]
+                self.assertEqual(req.full_url, "https://api.openai.com/v1/chat/completions")
+                body = json.loads(req.data)
+                self.assertEqual(body["model"], "gpt-4o-mini")
+                self.assertIn("organizar mis horarios", body["messages"][1]["content"])
+                self.assertEqual(result["engine"], "openai")
+                self.assertEqual(result["reply"], response["reply_note"])
+                self.assertFalse(result["actions_done"])
+            saved = db.update_settings({"ai_api_key": "demo-gemini", "ai_provider": "gemini"})
+            self.assertEqual(saved["ai_provider"], "gemini")
+            self.assertEqual(saved["ai_api_key"], "demo-gemini")
+
+    @patch("routing_service._fetch_osrm_route", return_value=None)
+    def test_assistant_guides_loading_a_real_address(self, _osrm):
+        date = "2026-12-19"
+        settings = {**db.get_settings(), "ai_api_key": ""}
+        greeting = execute_assistant_command("Hola", date, settings)
+        self.assertIn("entregas", greeting["reply"])
+        question = execute_assistant_command("Quiero agregar una entrega", date, settings)
+        self.assertIn("calle", question["reply"])
+        self.assertTrue(question["needs_input"])
+        self.assertEqual(db.list_deliveries(date), [])
+        geo = {"status": "ok", "lat": -31.41, "lng": -64.2, "formatted_address": "Av. Colón 2450", "locality": "Córdoba"}
+        with patch("assistant_service.geocode_address", return_value=geo):
+            result = execute_assistant_command("Av. Colón 2450, de 14 a 16, cobrar 35 mil", date, settings,
+                history=[{"role": "assistant", "text": question["reply"]}])
+        self.assertEqual(result["actions_done"][0]["type"], "add")
+        self.assertEqual(len(db.list_deliveries(date)), 1)
+        self.assertIn("Colón 2450", db.list_deliveries(date)[0]["address_raw"])
+
+    @patch("routing_service._fetch_osrm_route", return_value=None)
+    def test_assistant_clarifies_which_stop_and_uses_maps_order(self, _osrm):
+        date = "2026-12-19"
+        settings = {**db.get_settings(), "ai_api_key": ""}
+        for i, address in enumerate(["Colón 2500", "Bedoya 650"]):
+            db.create_delivery({"delivery_date": date, "customer_name": "Luis", "address_raw": address,
+                                "lat": -31.4, "lng": -64.2, "amount_ars": 15000 + i * 2000,
+                                "time_to": "11:00" if i else "20:00", "time_from": "10:00"})
+
+        def ask(text, previous=None):
+            history = [{"role": "assistant", "text": previous["reply"], "stop_id": previous.get("stop_id")}] if previous else None
+            return execute_assistant_command(text, date, settings, history=history)
+
+        for command in ("Quiero cancelar una entrega", "Cancelá Luis", "Quiero marcar una entrega como entregada"):
+            result = ask(command)
+            self.assertTrue(result["needs_input"], command)
+            self.assertEqual(result["actions_done"], [])
+        for text in ("No canceles la primera", "¿Ya está entregada la parada 2?", "¿Cuánto le cobro a la segunda?"):
+            self.assertEqual(ask(text, result)["actions_done"], [])
+        first = ask("¿Cuál es mi próxima parada?")
+        self.assertIn("Bedoya", first["reply"])
+        amount = ask("¿Y cuánto le cobro?", first)
+        self.assertEqual("Luis · Cobrá $17.000", amount["reply"])
+        self.assertEqual(ask("Pasame su link", amount)["map_stop"]["id"], first["map_stop"]["id"])
+        self.assertIn("Colón 2500", ask("¿Y la segunda?", first)["reply"])
+        self.assertFalse(ask("Luis", result)["actions_done"])
+        self.assertFalse(ask("Belgrano 345", result)["actions_done"])
+        self.assertEqual(len(db.list_deliveries(date)), 2)
+        done = ask("La primera", result)
+        self.assertEqual(done["actions_done"], [{"type": "deliver", "id": first["map_stop"]["id"]}])
+        question = ask("Quiero cancelar una entrega")
+        cancel = ask("La parada 1", question)
+        self.assertEqual(cancel["actions_done"][0]["type"], "cancel")
+        self.assertNotEqual(cancel["actions_done"][0]["id"], first["map_stop"]["id"])
 
     def test_assistant_full_conversation_commands(self):
         settings = db.get_settings()

@@ -13,9 +13,9 @@ DEFAULT_SETTINGS = {
     "origin_lat": -31.4626313,
     "origin_lng": -64.1537029,
     "google_maps_api_key": "",
-    "ai_provider": "gemini",
+    "ai_provider": "openai",
     "ai_api_key": "",
-    "ai_model": "gemini-2.5-flash",
+    "ai_model": "gpt-4o-mini",
     "telegram_bot_token": "",
     "telegram_allowed_chat_ids": "",
 }
@@ -161,16 +161,25 @@ def get_settings() -> dict:
     # Env vars act as fallback if empty in DB
     env_map = {
         "google_maps_api_key": "GOOGLE_MAPS_API_KEY",
-        "ai_api_key": "GEMINI_API_KEY",
         "telegram_bot_token": "TELEGRAM_BOT_TOKEN",
         "telegram_allowed_chat_ids": "TELEGRAM_ALLOWED_CHAT_IDS",
     }
     for k, env_name in env_map.items():
         if not result.get(k) and os.environ.get(env_name):
             result[k] = os.environ.get(env_name, "").strip()
-    if not result.get("ai_api_key") and os.environ.get("OPENAI_API_KEY"):
-        result["ai_api_key"] = os.environ.get("OPENAI_API_KEY", "").strip()
-        result["ai_provider"] = "openai"
+    # La clave del entorno, el motor y el modelo deben quedar asociados, incluso en
+    # instalaciones que guardaron el modelo predeterminado de otro proveedor.
+    if not result.get("ai_api_key"):
+        for provider in ("openai", "gemini"):
+            key = os.environ.get(provider.upper() + "_API_KEY", "").strip()
+            if key:
+                result.update(ai_api_key=key, ai_provider=provider)
+                break
+    model = (result.get("ai_model") or "").strip()
+    if result["ai_provider"] == "openai" and (not model or model.startswith("gemini")):
+        result["ai_model"] = "gpt-4o-mini"
+    elif result["ai_provider"] == "gemini" and (not model or model.startswith("gpt-")):
+        result["ai_model"] = "gemini-2.5-flash"
     return result
 
 

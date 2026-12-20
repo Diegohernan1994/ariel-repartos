@@ -2,10 +2,10 @@
 <html lang="es-AR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   <title>Ariel Repartos — Córdoba y Alrededores</title>
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#1976d2" />
+  <meta name="theme-color" content="#f8f6f1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Ariel Repartos" />
@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -26,7 +26,6 @@
       --blue-dark: #1565c0;
       --blue-soft: #e8f1fd;
       --bg: #ffffff;
-      --sidebar-bg: #ffffff;
       --surface: #ffffff;
       --ink: #1f2937;
       --muted: #6b7280;
@@ -51,198 +50,9 @@
       font-family: inherit;
     }
 
-    /* === BARRA SUPERIOR INSTALAR APP (ARRIBA DEL HEADER) === */
-    .pwa-install-bar {
-      background: #0f3f7a;
-      color: #ffffff;
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      font-size: 12.5px;
-      font-weight: 500;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    .install-copy { min-width: 0; }
-    .install-copy strong { display: block; font-size: 13px; }
-    #install-hint { color: #e0efff; font-size: 12px; }
-    .pwa-install-bar .pwa-install-cta {
-      background: #ffffff;
-      color: #0f3f7a;
-      border: none;
-      border-radius: 8px;
-      padding: 11px 13px;
-      font-size: 12px;
-      font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .pwa-install-bar .pwa-install-cta:hover {
-      background: #e8f1fd;
-    }
-    .pwa-install-close {
-      background: transparent;
-      border: none;
-      color: rgba(255, 255, 255, 0.78);
-      font-size: 22px;
-      line-height: 1;
-      padding: 8px;
-      cursor: pointer;
-    }
-    .pwa-install-close:hover {
-      color: #ffffff;
-    }
-    .install-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    @media (max-width: 576px) {
-      .pwa-install-bar { padding: 10px 6px 10px 14px; gap: 6px; }
-      .pwa-install-bar .pwa-install-cta { padding: 11px 10px; }
-      .install-copy { flex: 1; }
-    }
-
-    /* === TOPBAR AZUL ESTILO MEERKAT CRM === */
-    .topbar {
-      background: var(--blue);
-      color: #ffffff;
-      height: 56px;
-      padding: 0 20px;
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      box-shadow: 0 2px 6px rgba(25, 118, 210, 0.18);
-    }
-    .brand-title {
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-    .local-time {
-      display: block;
-      font-size: 11.5px;
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0;
-    }
     .schedule-warning { margin-top: 4px; font-size: 12px; color: #984500; font-weight: 600; }
     #stat-schedule, #stat-schedule-sub { font-variant-numeric: tabular-nums; }
     #stat-schedule-sub { white-space: pre-line; }
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex: 1 1 auto;
-      justify-content: flex-end;
-      min-width: 0;
-    }
-    .top-search {
-      position: relative;
-      width: min(280px, 100%);
-    }
-    .top-search svg {
-      position: absolute;
-      left: 11px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: rgba(255, 255, 255, 0.85);
-      pointer-events: none;
-    }
-    .topbar .top-search input[type="text"] {
-      width: 100%;
-      background: rgba(255, 255, 255, 0.22);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 6px;
-      color: #ffffff;
-      padding: 7px 12px 7px 34px;
-      font-size: 13px;
-      outline: none;
-    }
-    .topbar .top-search input[type="text"]::placeholder {
-      color: rgba(255, 255, 255, 0.88);
-    }
-    .topbar .top-search input[type="text"]:focus {
-      background: rgba(255, 255, 255, 0.30);
-      border-color: rgba(255, 255, 255, 0.45);
-    }
-    .date-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .date-bar input[type="date"] {
-      background: rgba(255, 255, 255, 0.2);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 6px;
-      padding: 5px 9px;
-      font-size: 12.5px;
-      outline: none;
-      color-scheme: dark;
-    }
-    .btn-top {
-      background: rgba(255, 255, 255, 0.16);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 6px;
-      padding: 6px 11px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-top:hover { background: rgba(255, 255, 255, 0.26); }
-
-    /* === SHELL CON SIDEBAR IZQUIERDO === */
-    .app-shell {
-      display: flex;
-      min-height: calc(100vh - 56px);
-    }
-    .sidebar {
-      width: 216px;
-      flex-shrink: 0;
-      background: var(--sidebar-bg);
-      border-right: 1px solid var(--border);
-      padding: 14px 0;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .nav-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 100%;
-      border: none;
-      background: transparent;
-      color: #374151;
-      font-size: 13.5px;
-      font-weight: 500;
-      padding: 11px 20px;
-      text-align: left;
-      cursor: pointer;
-      transition: background 0.14s ease, color 0.14s ease;
-    }
-    .nav-item svg {
-      color: #6b7280;
-      flex-shrink: 0;
-    }
-    .nav-item:hover {
-      background: #f5f7fa;
-    }
-    .nav-item.active {
-      background: #edf0f3;
-      color: #111827;
-      font-weight: 600;
-    }
-    .nav-item.active svg {
-      color: var(--blue);
-    }
-
     .main-area {
       flex: 1 1 auto;
       min-width: 0;
@@ -283,32 +93,11 @@
       }
     }
     @media (max-width: 820px) {
-      .app-shell { flex-direction: column; }
-      .sidebar {
-        width: 100%;
-        flex-direction: row;
-        overflow-x: auto;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-        padding: 6px 10px;
-      }
-      .nav-item {
-        width: auto;
-        white-space: nowrap;
-        padding: 8px 12px;
-        border-radius: 8px;
-      }
       .main-area { padding: 16px 16px 84px; }
       .dash-grid { grid-template-columns: 1fr; }
       .top-search { display: none; }
       .hide-mobile { display: none !important; }
     }
-    @media (max-width: 420px) {
-      .topbar { padding: 0 10px; gap: 6px; }
-      .brand-title { font-size: 15px; }
-      .date-bar input[type="date"] { padding: 6px; }
-    }
-
     .col-header {
       display: flex;
       align-items: center;
@@ -590,242 +379,59 @@
     }
     .modal-head h3 { margin: 0; font-size: 16px; }
 
-    /* === CHAT OPERATIVO FLOTANTE (MODIFICAR Y REARMAR EN VIVO) === */
-    .ops-fab {
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      z-index: 70;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--blue);
-      color: #ffffff;
-      border: 2px solid #ffffff;
-      border-radius: 999px;
-      padding: 11px 16px;
-      font-size: 13px;
-      font-weight: 700;
-      box-shadow: 0 10px 26px rgba(25, 118, 210, 0.35);
-      cursor: pointer;
-    }
-    .ops-fab:hover { background: var(--blue-dark); }
-    .ops-drawer {
-      position: fixed;
-      right: 18px;
-      bottom: 74px;
-      z-index: 75;
-      width: min(390px, calc(100vw - 24px));
-      max-height: min(74vh, 540px);
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .ops-head {
-      background: var(--blue);
-      color: #ffffff;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .ops-title { font-size: 13.5px; font-weight: 700; }
-    .ops-sub { font-size: 11px; color: rgba(255, 255, 255, 0.85); }
-    .ops-messages {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background: #f8fafc;
-      font-size: 12.6px;
-    }
-    .ops-msg {
-      flex: none;
-      padding: 8px 11px;
-      border-radius: 10px;
-      line-height: 1.45;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      max-width: 90%;
-    }
-    .ops-msg.ops-links {
-      max-width: 100%;
-      width: 100%;
-      white-space: normal;
-      padding: 10px;
-    }
-    .ops-links .btn { width: 100%; min-height: 42px; margin-bottom: 4px; }
-    .ops-stop {
-      display: flex;
-      gap: 9px;
-      align-items: center;
-      min-height: 42px;
-      padding: 6px 2px;
-      color: var(--blue-dark);
-      text-decoration: none;
-      border-bottom: 1px solid var(--border);
-      font-weight: 600;
-    }
-    .ops-stop:last-child { border-bottom: none; }
-    .ops-stop span {
-      display: grid;
-      place-items: center;
-      background: var(--blue-soft);
-      min-width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      font-size: 12px;
-    }
-    .ops-stop::after { content: "↗"; margin-left: auto; font-size: 16px; }
-    .ops-link-note { color: #4b5563; font-size: 11.5px; margin-top: 4px; }
-    .ops-msg-bot {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      color: var(--ink);
-      align-self: flex-start;
-    }
-    .ops-msg-user {
-      background: var(--blue);
-      color: #ffffff;
-      align-self: flex-end;
-    }
-    .ops-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      padding: 6px 10px 0;
-      background: #ffffff;
-      border-top: 1px solid var(--border);
-    }
-    .ops-chip {
-      border: 1px solid #d1d5db;
-      background: #f9fafb;
-      color: #374151;
-      border-radius: 999px;
-      padding: 3px 9px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .ops-chip:hover { background: var(--blue-soft); border-color: #93c5fd; color: var(--blue-dark); }
-    .ops-voice-live {
-      padding: 6px 12px;
-      background: #eff6ff;
-      color: #1e40af;
-      font-size: 12px;
-      font-weight: 500;
-      border-top: 1px solid #bfdbfe;
-    }
-    .ops-voice-bar {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 9px 10px;
-      background: #ffffff;
-      border-top: 1px solid var(--border);
-    }
-    .ops-mic-hero {
-      flex: 1 1 auto;
-      min-height: 46px;
-      font-size: 13.5px;
-      font-weight: 700;
-      border-radius: 10px;
-      padding: 10px 14px;
-    }
-    .ops-voice-sec {
-      min-height: 46px;
-      padding: 8px 11px;
-      border-radius: 10px;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-    .ops-form {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 0 10px 10px;
-      background: #ffffff;
-    }
-    .ops-form input[type="text"] {
-      flex: 1 1 auto;
-      min-width: 0;
-      padding: 8px 10px;
-      font-size: 12.8px;
-    }
-    @media (max-width: 820px) {
-      .ops-drawer:not(.show-keyboard) .ops-form {
-        display: none;
-      }
-      .ops-drawer.show-keyboard .ops-form {
-        padding-top: 2px;
-      }
-    }
-    @media (max-width: 576px) {
-      .ops-fab { right: 12px; bottom: 12px; padding: 11px 16px; font-size: 13px; }
-      .ops-drawer { right: 10px; left: 10px; width: auto; bottom: 64px; max-height: 76vh; max-height: min(80dvh, calc(100dvh - 76px)); }
-      .ops-form input[type="text"] { font-size: 16px; }
-      .ops-chip { min-height: 32px; }
-      .ops-mic-hero { padding: 9px 6px; font-size: 12px; }
-      .ops-voice-sec { padding: 8px; }
-    }
   </style>
+  <link rel="stylesheet" href="/agent.css?v=5" />
 </head>
-<body>
-  <div id="pwa-install-bar" class="pwa-install-bar hidden" role="region" aria-label="Instalar aplicación">
-    <div class="install-copy">
-      <strong id="install-title">Instalá Ariel Repartos</strong>
-      <div id="install-hint" role="status"></div>
-    </div>
-    <a class="pwa-install-cta hidden" id="download-apk" href="/ariel-repartos.apk" download="Ariel-Repartos.apk">Descargar APK</a>
-    <button type="button" class="pwa-install-cta hidden" id="btn-install-app">Instalar app</button>
-    <button type="button" class="pwa-install-close" id="btn-dismiss-install" aria-label="Ocultar aviso">&times;</button>
-  </div>
-
+<body class="agent-home">
   <header class="topbar">
     <div class="brand-title">Ariel Repartos
       <span class="local-time">Córdoba · <time id="cordoba-time" aria-label="Hora de Córdoba">--:--:--</time></span>
     </div>
     <div class="topbar-right">
-      <div class="top-search">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7" />
-          <path d="M21 21l-4.3-4.3" />
+      <div id="pwa-install-bar" class="hidden">
+        <a class="icon-button hidden" id="download-apk" href="/ariel-repartos.apk" download="Ariel-Repartos.apk"
+           aria-label="Descargar APK de Android" title="Descargar APK de Android">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>
+          <span>App</span>
+        </a>
+        <button type="button" class="icon-button hidden" id="btn-install-app">Instalar</button>
+        <div id="install-notice" class="hidden">
+          <span id="install-hint" role="status"></span>
+          <button type="button" class="icon-button" id="btn-dismiss-install" aria-label="Cerrar aviso">&times;</button>
+        </div>
+      </div>
+      <button type="button" class="icon-button hidden" id="btn-today">Hoy</button>
+      <label class="date-bar">
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18"/>
         </svg>
-        <input type="text" id="top-search-input" placeholder="Buscar dirección, cliente..." />
-      </div>
-      <div class="date-bar">
-        <button type="button" class="btn-top" id="btn-today">Hoy</button>
-        <input type="date" id="date-picker" />
-      </div>
+        <span id="date-label">Hoy</span>
+        <input type="date" id="date-picker" aria-label="Fecha de las entregas" />
+      </label>
     </div>
   </header>
 
   <div class="app-shell">
-    <aside class="sidebar">
-      <button type="button" class="nav-item active" data-tab="agenda">
+    <nav class="sidebar" aria-label="Secciones">
+      <button type="button" class="nav-item active" aria-current="page" data-tab="asistente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4c1.5 7 2 8 8 9-6 1-6.5 2-8 9-1.5-7-2-8-8-9 6-1 6.5-2 8-9ZM19 2v6m-3-3h6"/></svg>
+        Asistente
+      </button>
+      <button type="button" class="nav-item" data-tab="agenda">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="7" height="7" rx="1" />
           <rect x="14" y="3" width="7" height="7" rx="1" />
           <rect x="3" y="14" width="7" height="7" rx="1" />
           <rect x="14" y="14" width="7" height="7" rx="1" />
         </svg>
-        Dashboard
+        Entregas
       </button>
       <button type="button" class="nav-item" data-tab="ruta">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z" />
           <circle cx="12" cy="11" r="2" />
         </svg>
-        Recorrido Maps
+        Ruta
       </button>
       <button type="button" class="nav-item" data-tab="history">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -839,17 +445,109 @@
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
         </svg>
-        Configuración
+        Ajustes
       </button>
-    </aside>
+    </nav>
 
     <main class="main-area">
-      <!-- TAB 1: DASHBOARD 3 COLUMNAS -->
-      <section id="tab-agenda">
+      <section id="tab-asistente" aria-label="Asistente de repartos">
+        <div class="agent-intro">
+          <!-- Agent state from 000h by Cojeev (MIT). See /agent-license.txt -->
+          <div class="agent-portrait" data-status="idle">
+            <svg class="agent-field" viewBox="0 0 180 160" fill="none" aria-hidden="true" focusable="false">
+              <defs>
+                <radialGradient id="agent-body" cx=".3" cy=".2" r=".85">
+                  <stop stop-color="var(--agent-light)" />
+                  <stop offset=".5" stop-color="var(--agent-base)" />
+                  <stop offset="1" stop-color="var(--agent-deep)" />
+                </radialGradient>
+                <radialGradient id="agent-fold" cx=".65" cy=".22" r=".8">
+                  <stop stop-color="var(--cream-fixed)" stop-opacity=".84" />
+                  <stop offset=".4" stop-color="var(--agent-light)" stop-opacity=".7" />
+                  <stop offset="1" stop-color="var(--agent-deep)" stop-opacity=".2" />
+                </radialGradient>
+                <linearGradient id="agent-rim" x1="30" y1="30" x2="138" y2="134" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="var(--cream-fixed)" stop-opacity=".92" />
+                  <stop offset=".48" stop-color="var(--agent-light)" stop-opacity=".2" />
+                  <stop offset="1" stop-color="var(--agent-deep)" stop-opacity=".8" />
+                </linearGradient>
+                <path id="agent-contour" d="M90 24C116 17 151 32 153 60C157 84 139 96 124 116C111 135 81 141 59 126C34 113 22 85 32 61C43 36 65 31 90 24Z" />
+                <clipPath id="agent-clip"><use href="#agent-contour" /></clipPath>
+              </defs>
+              <ellipse cx="92" cy="139" rx="43" ry="5" fill="var(--agent-deep)" opacity=".12" />
+              <use href="#agent-contour" fill="url(#agent-body)" />
+              <g clip-path="url(#agent-clip)">
+                <g class="agent-folds">
+                  <path d="M15 61C51 32 81 110 128 89C165 72 142 24 105 14C163 7 181 113 125 142C74 168 20 125 15 61Z" fill="url(#agent-fold)" />
+                  <path d="M26 48C64 18 59 134 119 110C147 99 132 71 155 47" stroke="url(#agent-rim)" stroke-width="1.2" />
+                  <path d="M30 44C69 19 58 139 125 111C151 99 136 69 159 43" stroke="url(#agent-rim)" stroke-width=".65" opacity=".75" />
+                  <path d="M35 42C74 26 64 143 131 109C154 97 141 65 162 40" stroke="url(#agent-rim)" stroke-width=".5" opacity=".5" />
+                  <path d="M24 92C47 78 93 148 139 118" stroke="var(--agent-deep)" stroke-opacity=".25" stroke-width="14" />
+                </g>
+              </g>
+              <use href="#agent-contour" stroke="url(#agent-rim)" stroke-width="1.2" />
+              <path id="agent-face" d="M77 77v5M101 77v5M84 91q6 4 12 0" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="agent-copy">
+            <h1 id="agent-greeting">¿Qué hacemos hoy?</h1>
+            <button type="button" id="agent-summary" title="Ver entregas">
+              <span id="agent-count">Consultando entregas…</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </button>
+            <span id="agent-status" role="status">Asistente</span>
+          </div>
+          <button type="button" id="agent-reset" class="icon-button" aria-label="Nueva conversación" title="Nueva conversación">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5M16 5l3 3m-9 8-3 1 1-4L18 3a2.1 2.1 0 0 1 3 3Z"/></svg>
+          </button>
+        </div>
+        <div id="ops-messages" role="log" aria-label="Conversación" aria-live="polite"></div>
+        <div class="agent-suggestions">
+          <button type="button" data-ops="¿Cuál es mi próxima parada?" id="agent-next">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8Z"/></svg>
+            <span>Próxima parada</span>
+          </button>
+          <button type="button" data-ops="Dame links de Maps" id="agent-maps">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg>
+            <span>Links de Maps</span>
+          </button>
+        </div>
+        <div class="agent-composer">
+          <div id="ops-voice-live" class="hidden" role="status"></div>
+          <div id="ops-tools" class="hidden">
+            <button type="button" id="ops-manual">Cargar con formulario</button>
+            <button type="button" data-ops="Quiero agregar una entrega">Nueva entrega por chat</button>
+            <button type="button" data-ops="Resumen">Resumen del día</button>
+            <button type="button" data-ops="¿Cuál es mi próxima parada?">Próxima parada</button>
+            <button type="button" data-ops="Dame links de Maps">Links de Maps</button>
+            <button type="button" data-ops="Rearmá el recorrido">Rearmar recorrido</button>
+            <button type="button" data-ops="Quiero marcar una entrega como entregada">Marcar entregada</button>
+            <button type="button" data-ops="Quiero cancelar una entrega">Cancelar entrega</button>
+            <button type="button" id="ops-audio">Grabar audio largo</button>
+          </div>
+          <form id="ops-form">
+            <button type="button" id="ops-plus" aria-label="Más acciones" aria-expanded="false" aria-controls="ops-tools">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+            </button>
+            <textarea id="ops-input" rows="1" placeholder="Escribí un mensaje…" aria-label="Mensaje al asistente" autocomplete="off" enterkeyhint="send"></textarea>
+            <button type="button" id="ops-mic" aria-label="Hablar" title="Hablar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>
+            </button>
+            <button type="button" class="hidden" id="ops-stop" aria-label="Terminar y enviar" title="Terminar y enviar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+            </button>
+            <button type="submit" class="hidden" id="ops-send" aria-label="Enviar" title="Enviar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section id="tab-agenda" class="hidden">
         <div class="page-head">
-          <div>
-            <h1 class="page-title">Dashboard</h1>
-            <p class="page-sub">Córdoba Capital y Gran Córdoba · Entregas de Facebook Marketplace</p>
+          <h1 class="page-title">Entregas</h1>
+          <div class="top-search">
+            <input type="search" id="top-search-input" aria-label="Buscar entregas" placeholder="Buscar dirección, cliente…" />
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" id="btn-open-manual" class="btn btn-outline">Nueva entrega</button>
@@ -1111,7 +809,7 @@
               <input type="password" id="cfg-gmaps" placeholder="Dejar vacío para usar geocoding gratuito" />
             </div>
             <div class="field">
-              <label for="cfg-ai-provider">Motor IA para dictados complejos (opcional)</label>
+              <label for="cfg-ai-provider">Motor de IA del asistente</label>
               <select id="cfg-ai-provider">
                 <option value="gemini">Google Gemini</option>
                 <option value="openai">OpenAI</option>
@@ -1119,11 +817,12 @@
             </div>
             <div class="field">
               <label for="cfg-ai-key">API Key IA (opcional)</label>
-              <input type="password" id="cfg-ai-key" placeholder="Sin clave usa el parser local gratuito" />
+              <input type="password" id="cfg-ai-key" autocomplete="new-password" placeholder="Sin clave, usa comandos locales" />
             </div>
             <div class="field">
               <label for="cfg-ai-model">Modelo IA</label>
-              <input type="text" id="cfg-ai-model" placeholder="gemini-2.5-flash" />
+              <input type="text" id="cfg-ai-model" placeholder="gpt-4o-mini" />
+              <div id="cfg-ai-status" class="page-sub"></div>
             </div>
             <div class="field">
               <label for="cfg-tg-token">Telegram Bot Token (para mandar audios desde el celu)</label>
@@ -1257,56 +956,6 @@
     </div>
   </div>
 
-  <!-- CHAT OPERATIVO UNIFICADO (VOZ PRIMERO EN MÓVIL: CARGAR, MAPS, CANCELAR, REPROGRAMAR) -->
-  <button type="button" id="ops-chat-fab" class="ops-fab" aria-label="Abrir asistente de voz y chat">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 10a7 7 0 0014 0M12 17v4M8 21h8" />
-    </svg>
-    Hablar · Asistente
-  </button>
-
-  <div id="ops-chat-drawer" class="ops-drawer hidden" role="dialog" aria-label="Asistente Ariel Repartos">
-    <div class="ops-head">
-      <div>
-        <div class="ops-title">Asistente de Voz y Chat</div>
-        <div class="ops-sub">Tocá el micrófono para cargar, pedir Maps, cancelar o reprogramar</div>
-      </div>
-      <button type="button" id="ops-chat-close" class="btn-top" style="padding:4px 9px;">Cerrar</button>
-    </div>
-    <div id="ops-messages" class="ops-messages" role="log" aria-live="polite">
-      <div class="ops-msg ops-msg-bot">Tocá el botón grande del micrófono y hablame directo:
-- Cargar pedido: "Av. Colón 2450 de 14 a 16, cliente Juan, cobra 35 mil"
-- Pedir mapa: "Dame los links de Google Maps"
-- Cancelar: "Canceló Juan Pérez" o "Cancelá parada 2"
-- Reprogramar: "Cambiá Bedoya 650 de 16 a 18"
-- Entregar: "Ya entregué la parada 1"</div>
-    </div>
-    <div class="ops-chips">
-      <button type="button" class="ops-chip" data-ops="Dame links de Maps">Links de Maps</button>
-      <button type="button" class="ops-chip" data-ops="Resumen">Resumen</button>
-      <button type="button" class="ops-chip" data-ops="Rearmá el recorrido">Rearmar ruta</button>
-      <button type="button" class="ops-chip" data-ops="Canceló la parada ">Cancelar...</button>
-      <button type="button" class="ops-chip" data-ops="Ya entregué la parada ">Entregado...</button>
-    </div>
-    <div id="ops-voice-live" class="ops-voice-live hidden"></div>
-    <div class="ops-voice-bar">
-      <button type="button" id="ops-mic" class="btn btn-primary ops-mic-hero" title="Tocar para hablar" aria-label="Tocar para hablar">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M5 10a7 7 0 0014 0M12 17v4M8 21h8" />
-        </svg>
-        <span id="ops-mic-label">Tocar para hablar</span>
-      </button>
-      <button type="button" id="ops-audio" class="btn btn-outline ops-voice-sec" title="Grabar audio largo / Whisper" aria-label="Grabar audio largo">Audio</button>
-      <button type="button" id="ops-toggle-kb" class="btn btn-outline ops-voice-sec" title="Escribir con teclado" aria-label="Escribir con teclado">Teclado</button>
-    </div>
-    <form id="ops-form" class="ops-form">
-      <input type="text" id="ops-input" placeholder="Escribí pedido, pegá chat o pedí cambios..." autocomplete="off" />
-      <button type="submit" id="ops-send" class="btn btn-primary btn-sm">Enviar</button>
-    </form>
-  </div>
-
   <script
     id="leaflet-script"
     defer
@@ -1394,10 +1043,20 @@
       function switchTab(tabName) {
         document.querySelectorAll('.nav-item').forEach((b) => {
           b.classList.toggle('active', b.dataset.tab === tabName);
+          if (b.dataset.tab === tabName) b.setAttribute('aria-current', 'page');
+          else b.removeAttribute('aria-current');
         });
-        ['agenda', 'ruta', 'history', 'config'].forEach((t) => {
+        document.body.classList.toggle('agent-home', tabName === 'asistente');
+        if (tabName !== 'asistente') {
+          closeTools();
+          cancelVoice();
+        }
+        window.scrollTo(0, 0);
+        ['asistente', 'agenda', 'ruta', 'history', 'config'].forEach((t) => {
           document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
         });
+        animateAgent();
+        if (tabName === 'asistente') updateComposer();
         if (tabName === 'ruta') {
           setTimeout(() => {
             if (state.map) state.map.invalidateSize();
@@ -1478,6 +1137,7 @@
         document.getElementById('stat-delivered').textContent = data.summary.delivered;
         document.getElementById('stat-cancelled').textContent = data.summary.cancelled || 0;
         document.getElementById('stat-collect').textContent = fmtARS(data.summary.to_collect_ars);
+        updateAgentSummary(data.summary);
         renderScheduleSummary(data.route_summary);
         // Evitar reemplazar botones o perder el foco en cada cambio de minuto.
         if (state.loadedDate !== data.date || JSON.stringify(state.deliveries) !== JSON.stringify(data.deliveries)) {
@@ -2080,7 +1740,7 @@
         const unloc = document.getElementById('route-unlocated');
         if (route.unlocated_count > 0) {
           unloc.classList.remove('hidden');
-          unloc.textContent = `Atención: ${route.unlocated_count} entrega(s) no pudieron ubicarse en el mapa (${route.unlocated_stops.map((u) => u.address_raw).join(', ')}). Editalas en Dashboard para incluirlas.`;
+          unloc.textContent = `Atención: ${route.unlocated_count} entrega(s) no pudieron ubicarse en el mapa (${route.unlocated_stops.map((u) => u.address_raw).join(', ')}). Editalas en Entregas para incluirlas.`;
         } else {
           unloc.classList.add('hidden');
         }
@@ -2406,7 +2066,7 @@
           });
           closeCleanupModal();
           resetRouteView();
-          setVoiceStatus('Recorrido calculado limpiado. Las entregas siguen en el Dashboard.', 'ok');
+          setVoiceStatus('Recorrido calculado limpiado. Tus entregas siguen guardadas.', 'ok');
           await loadDeliveries();
         } catch (err) {
           alert(err.message);
@@ -2592,9 +2252,12 @@
         state.settings = s;
         document.getElementById('cfg-origin').value = s.origin_address || '';
         document.getElementById('cfg-gmaps').value = s.google_maps_api_key || '';
-        document.getElementById('cfg-ai-provider').value = s.ai_provider || 'gemini';
+        document.getElementById('cfg-ai-provider').value = s.ai_provider || 'openai';
         document.getElementById('cfg-ai-key').value = s.ai_api_key || '';
-        document.getElementById('cfg-ai-model').value = s.ai_model || 'gemini-2.5-flash';
+        document.getElementById('cfg-ai-model').value = s.ai_model || 'gpt-4o-mini';
+        document.getElementById('cfg-ai-status').textContent = s.ai_api_key_set
+          ? 'Clave configurada para ' + s.ai_model + '.'
+          : 'Modo local activo. Configurá una clave para consultas con IA.';
         document.getElementById('cfg-tg-token').value = s.telegram_bot_token || '';
         document.getElementById('cfg-tg-chats').value = s.telegram_allowed_chat_ids || '';
 
@@ -2612,6 +2275,12 @@
         }
       }
 
+      document.getElementById('cfg-ai-provider').addEventListener('change', e => {
+        const same = e.target.value === state.settings.ai_provider;
+        document.getElementById('cfg-ai-key').value = same ? state.settings.ai_api_key : '';
+        document.getElementById('cfg-ai-model').value = same
+          ? state.settings.ai_model : e.target.value === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash';
+      });
       document.getElementById('settings-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const msg = document.getElementById('cfg-save-msg');
@@ -2656,8 +2325,8 @@
 
       function selectDate(next, followToday) {
         if (state.date !== next) {
-          opsHistory.length = 0;
-          opsMessages.replaceChildren(opsMessages.firstElementChild);
+          resetChat();
+          agentCount.textContent = 'Consultando entregas…';
           state.deliveries = [];
           state.loadedDate = '';
           renderDeliveries();
@@ -2674,6 +2343,10 @@
         }
         state.followToday = followToday;
         datePicker.value = next;
+        const today = next === state.todayDate;
+        document.getElementById('date-label').textContent = today ? 'Hoy' : next.split('-').reverse().join('/');
+        document.getElementById('btn-today').classList.toggle('hidden', today);
+        document.getElementById('agent-greeting').textContent = today ? '¿Qué hacemos hoy?' : '¿Qué organizamos?';
         document.getElementById('summary-day').textContent = next === state.todayDate
           ? 'Resumen de hoy' : 'Resumen del ' + next.split('-').reverse().join('/');
         return refreshDashboard();
@@ -2684,6 +2357,7 @@
           await loadDeliveries();
         } catch {
           document.getElementById('sync-error').classList.remove('hidden');
+          agentCount.textContent = 'No se pudo actualizar la agenda';
         }
       }
 
@@ -2701,7 +2375,7 @@
         const changed = minute !== lastMinute;
         lastMinute = minute;
         // Al cruzar medianoche, no cambiar el día de una edición o limpieza en curso.
-        const canSwitch = editModal.classList.contains('hidden') && cleanupModal.classList.contains('hidden') && !opsBusy;
+        const canSwitch = editModal.classList.contains('hidden') && cleanupModal.classList.contains('hidden') && !opsBusy && !voiceSession;
         if (state.followToday && state.date !== today && canSwitch) return selectDate(today, true);
         if (state.date && (force || changed)) return refreshDashboard();
       }
@@ -2762,16 +2436,13 @@
         document.getElementById('android-install-card').classList.toggle('hidden', !isAndroid || isTwaApp);
       }
 
-      if (isAndroid) {
-        document.getElementById('install-title').textContent = 'App para Android';
-        installHint.textContent = 'Abrí el APK, tocá Instalar y buscá “Repartos” en tus apps.';
-        apkLink.addEventListener('click', () => {
-          installHint.textContent = 'En Chrome, abrí ⋮ → Descargas. Tocá Ariel-Repartos.apk y elegí Instalar.';
-        });
-      }
+      const installNotice = document.getElementById('install-notice');
+      apkLink.addEventListener('click', () => {
+        installHint.textContent = 'En Descargas, abrí Ariel-Repartos.apk y tocá Instalar. Buscá “Repartos” en tus apps.';
+        installNotice.classList.remove('hidden');
+      });
       document.getElementById('btn-dismiss-install').addEventListener('click', () => {
-        dismissed = true;
-        refreshInstallOptions();
+        installNotice.classList.add('hidden');
       });
       window.addEventListener('beforeinstallprompt', (event) => {
         event.preventDefault();
@@ -2787,7 +2458,10 @@
       async function installWebApp() {
         const prompt = deferredInstallPrompt;
         if (!prompt) {
-          if (isIos) installHint.textContent = 'En Safari, tocá Compartir → Agregar a inicio.';
+          if (isIos) {
+            installHint.textContent = 'En Safari, tocá Compartir → Agregar a inicio.';
+            installNotice.classList.remove('hidden');
+          }
           return;
         }
         deferredInstallPrompt = null;
@@ -2808,34 +2482,119 @@
       webInstallBtn.addEventListener('click', installWebApp);
       refreshInstallOptions();
 
-      // === CHAT OPERATIVO UNIFICADO (VOZ PRIMERO EN MÓVIL: CARGAR / MAPS / CANCELAR / REPROGRAMAR) ===
-      const opsFab = document.getElementById('ops-chat-fab');
-      const opsDrawer = document.getElementById('ops-chat-drawer');
-      const opsClose = document.getElementById('ops-chat-close');
+      // Forma del agente según su estado, adaptada de 000h (Cojeev).
+      const silhouettes = {
+        idle: "M90 24C116 17 151 32 153 60C157 84 139 96 124 116C111 135 81 141 59 126C34 113 22 85 32 61C43 36 65 31 90 24Z",
+        thinking: "M90 18C120 27 132 19 148 51C163 78 141 92 135 116C127 146 94 137 68 129C40 123 18 98 30 70C40 48 66 7 90 18Z",
+        working: "M90 17C114 11 156 41 151 65C146 85 165 110 134 123C106 140 85 121 61 131C34 140 17 94 30 71C44 47 68 25 90 17Z",
+        "needs-input": "M90 27C121 20 147 29 145 61C143 82 162 111 134 125C108 138 91 114 65 127C35 140 28 101 31 76C34 48 62 33 90 27Z",
+        complete: "M90 24C118 24 145 36 150 63C155 91 134 116 112 125C87 137 63 128 47 113C29 95 25 69 40 47C53 28 66 24 90 24Z",
+        error: "M90 30C113 7 131 35 147 54C167 77 135 93 139 117C142 142 105 128 83 132C55 139 18 117 28 89C37 65 60 40 90 30Z",
+      };
+      const agent = document.getElementById('tab-asistente');
+      const portrait = agent.querySelector('.agent-portrait');
+      const contour = document.getElementById('agent-contour');
+      const agentCount = document.getElementById('agent-count');
       const opsMessages = document.getElementById('ops-messages');
       const opsForm = document.getElementById('ops-form');
       const opsInput = document.getElementById('ops-input');
       const opsMic = document.getElementById('ops-mic');
-      const opsMicLabel = document.getElementById('ops-mic-label');
-      const opsAudioBtn = document.getElementById('ops-audio');
-      const opsToggleKb = document.getElementById('ops-toggle-kb');
       const opsVoiceLive = document.getElementById('ops-voice-live');
+      const opsPlus = document.getElementById('ops-plus');
+      const opsTools = document.getElementById('ops-tools');
+      const opsStop = document.getElementById('ops-stop');
+      const opsSend = document.getElementById('ops-send');
+      const opsHistory = [];
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let opsBusy = false;
+      let voiceSession = null;
+      let morph = null;
 
-      function setOpsVoiceLive(msg) {
-        if (!opsVoiceLive) return;
-        if (!msg) {
-          opsVoiceLive.classList.add('hidden');
-          opsVoiceLive.textContent = '';
-          return;
-        }
-        opsVoiceLive.classList.remove('hidden');
-        opsVoiceLive.textContent = msg;
+      function animateAgent() {
+        morph?.cancel();
+        const status = portrait.dataset.status;
+        if (document.hidden || agent.classList.contains('hidden') || reduceMotion.matches ||
+            !contour.animate || !['thinking', 'working'].includes(status)) return;
+        const other = status === 'thinking' ? 'working' : 'thinking';
+        const frames = [status, other, status].map(key => ({ d: 'path("' + silhouettes[key] + '")', easing: 'ease-in-out' }));
+        morph = contour.animate(frames, { duration: status === 'working' ? 5000 : 7000, iterations: Infinity });
       }
 
-      const opsHistory = [];
-      let opsBusy = false;
+      function setAgentState(status, label = 'Asistente') {
+        const faces = {
+          idle: 'M77 77v5M101 77v5M84 91q6 4 12 0',
+          complete: 'm77 79 9 9 19-21',
+          error: 'M90 66v16M90 91h.01',
+          'needs-input': 'M84 72a7 7 0 0 1 14 0c0 5-8 6-8 11M90 92h.01',
+        };
+        portrait.dataset.status = status;
+        contour.setAttribute('d', silhouettes[status]);
+        document.getElementById('agent-face').setAttribute('d', faces[status] || 'M77 77v5M101 77v5M85 91h10');
+        document.getElementById('agent-status').textContent = label;
+        animateAgent();
+      }
+      reduceMotion.addEventListener?.('change', animateAgent);
+      document.addEventListener('visibilitychange', animateAgent);
+
+      function updateAgentSummary({pending, total, to_collect_ars}) {
+        const next = document.getElementById('agent-next');
+        const maps = document.getElementById('agent-maps');
+        if (pending) {
+          agentCount.textContent = pending + (pending === 1 ? ' pendiente' : ' pendientes') + ' · ' + fmtARS(to_collect_ars) + ' por cobrar';
+        } else {
+          agentCount.textContent = total ? 'Sin entregas pendientes' : 'Sin entregas para este día';
+        }
+        next.dataset.ops = pending ? '¿Cuál es mi próxima parada?' : 'Quiero agregar una entrega';
+        next.querySelector('span').textContent = pending ? 'Próxima parada' : 'Nueva entrega';
+        maps.dataset.ops = pending ? 'Dame links de Maps' : (total ? 'Resumen' : '¿Qué podés hacer?');
+        maps.querySelector('span').textContent = pending ? 'Links de Maps' : (total ? 'Resumen' : '¿Cómo funciona?');
+      }
+      document.getElementById('agent-summary').addEventListener('click', () => {
+        topSearchInput.value = state.searchQuery = '';
+        renderDeliveries();
+        switchTab('agenda');
+      });
+
+      function updateComposer() {
+        const recording = Boolean(voiceSession);
+        const hasText = Boolean(opsInput.value.trim());
+        opsMic.classList.toggle('hidden', recording || hasText);
+        opsSend.classList.toggle('hidden', recording || !hasText);
+        opsStop.classList.toggle('hidden', !recording);
+        opsPlus.classList.toggle('discard', recording);
+        opsPlus.setAttribute('aria-label', recording ? 'Descartar audio' : 'Más acciones');
+        opsInput.readOnly = recording;
+        opsInput.placeholder = recording ? 'Escuchando…' : 'Escribí un mensaje…';
+        opsInput.style.height = 'auto';
+        opsInput.style.height = Math.max(46, opsInput.scrollHeight) + 'px';
+        agent.querySelectorAll('[data-ops], #agent-reset, #ops-mic, #ops-send').forEach(btn => {
+          btn.disabled = opsBusy || recording;
+        });
+        opsPlus.disabled = opsBusy;
+        datePicker.disabled = opsBusy;
+        document.getElementById('btn-today').disabled = opsBusy;
+      }
+
+      function closeTools() {
+        opsTools.classList.add('hidden');
+        opsPlus.setAttribute('aria-expanded', 'false');
+      }
+
+      function resetChat() {
+        cancelVoice();
+        closeTools();
+        opsHistory.length = 0;
+        opsMessages.replaceChildren();
+        agent.classList.remove('in-chat');
+        opsInput.value = '';
+        setAgentState('idle');
+        updateComposer();
+      }
+
+      document.getElementById('agent-reset').addEventListener('click', resetChat);
 
       function appendOpsMsg(text, who = 'bot', isTemp = false) {
+        agent.classList.add('in-chat');
         const div = document.createElement('div');
         div.className = `ops-msg ${who === 'user' ? 'ops-msg-user' : 'ops-msg-bot'}`;
         if (isTemp) div.style.opacity = '0.7';
@@ -2849,7 +2608,7 @@
         return div;
       }
 
-      function appendOpsRouteLinks(route) {
+      function appendOpsRouteLinks(route, collapsed) {
         const links = document.createDocumentFragment();
         for (const leg of route.legs || []) {
           const card = document.createElement('div');
@@ -2878,18 +2637,28 @@
               </a>`).join('')}`;
           links.appendChild(card);
         }
-        opsMessages.appendChild(links);
+        if (collapsed) {
+          const more = document.createElement('details');
+          more.className = 'ops-more';
+          const summary = document.createElement('summary');
+          summary.textContent = 'Ver enlaces de Maps';
+          more.append(summary, links);
+          opsMessages.appendChild(more);
+        } else {
+          opsMessages.appendChild(links);
+        }
       }
 
       async function sendOpsPayload(extraPayload, userLabel) {
-        if (opsBusy) return;
+        if (opsBusy || voiceSession) return;
         opsBusy = true;
+        closeTools();
+        updateComposer();
         const date = state.date;
         const history = opsHistory.slice(-6);
-        const controls = opsDrawer.querySelectorAll('.ops-chip, #ops-mic, #ops-audio, #ops-send');
-        controls.forEach(btn => { btn.disabled = true; });
+        agent.classList.add('in-chat');
         if (userLabel) appendOpsMsg(userLabel, 'user');
-        const loadingEl = appendOpsMsg('Procesando...', 'bot', true);
+        setAgentState('thinking', userLabel ? 'Pensando…' : 'Transcribiendo…');
         const depInput = document.getElementById('route-departure-time');
         try {
           const cmdPayload = {
@@ -2908,199 +2677,178 @@
             method: 'POST',
             body: JSON.stringify(cmdPayload),
           });
-          if (date !== state.date || !loadingEl.isConnected) return;
-          loadingEl.remove();
-          if (!userLabel && res.transcript) {
-            appendOpsMsg(res.transcript, 'user');
+          if (date !== state.date) return;
+          if (!userLabel && res.transcript) appendOpsMsg(res.transcript, 'user');
+          if (!res.reply) throw new Error('No recibí una respuesta. Revisá tu conexión.');
+          const answer = appendOpsMsg(res.reply);
+          if (res.stop_id) opsHistory[opsHistory.length - 1].stop_id = res.stop_id;
+          const changed = Boolean(res.actions_done?.length);
+          if (res.map_stop?.maps_single_url) {
+            const link = document.createElement('a');
+            link.href = res.map_stop.maps_single_url;
+            link.className = 'ops-stop';
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = res.map_stop.is_approx ? 'Abrir ubicación aproximada en Maps ↗' : 'Abrir esta parada en Maps ↗';
+            answer.appendChild(link);
           }
-          const answer = appendOpsMsg(res.reply || 'No recibí una respuesta. Revisá tu conexión e intentá de nuevo.', 'bot');
           if (res.show_route_links && res.route) {
-            appendOpsRouteLinks(res.route);
-            // Si hay varios tramos, empezar por el primero.
-            opsMessages.scrollTop += answer.getBoundingClientRect().top - opsMessages.getBoundingClientRect().top - 10;
+            const collapse = changed && !res.actions_done.some(a => a.type === 'recalculate') && !/maps?|enlace|link|ruta|recorrido/i.test(res.transcript);
+            appendOpsRouteLinks(res.route, collapse);
           }
-          if (!res.actions_done?.length) return;
-          if (res.route) renderRouteFromData(res.route);
-          await loadDeliveries();
-          if (!document.getElementById('tab-history').classList.contains('hidden')) {
-            await loadHistory();
+          opsMessages.scrollTop += answer.getBoundingClientRect().top - opsMessages.getBoundingClientRect().top - 12;
+          if (res.needs_input) setAgentState('needs-input', 'Te leo');
+          else if (changed) setAgentState('complete', 'Listo');
+          else setAgentState('idle', res.engine === 'openai' ? 'Asistente · OpenAI' : 'Asistente');
+          if (changed) {
+            if (res.route) renderRouteFromData(res.route);
+            await refreshDashboard();
+            if (!document.getElementById('tab-history').classList.contains('hidden')) await loadHistory();
           }
         } catch (err) {
-          loadingEl.remove();
-          if (date === state.date) appendOpsMsg('Error: ' + err.message, 'bot', true);
+          if (date !== state.date) return;
+          setAgentState('error', 'No pude completar el pedido');
+          appendOpsMsg(err.message === 'Failed to fetch' ? 'Revisá la conexión y la agenda antes de volver a intentar.' : err.message, 'bot', true);
         } finally {
           opsBusy = false;
-          controls.forEach(btn => { btn.disabled = false; });
+          updateComposer();
         }
       }
 
-      async function sendOpsCommand(text) {
-        const clean = (text || '').trim();
-        if (!clean) return;
-        await sendOpsPayload({ text: clean }, clean);
+      function sendOpsCommand(text) {
+        const clean = text.trim();
+        if (clean) sendOpsPayload({ text: clean }, clean);
       }
 
-      opsFab?.addEventListener('click', () => {
-        opsDrawer.classList.toggle('hidden');
-        if (!opsDrawer.classList.contains('hidden')) {
-          // En móvil arranca siempre en modo micrófono sin abrir teclado
-          opsDrawer.classList.remove('show-keyboard');
-          if (!isMobile && window.innerWidth > 820) {
-            opsInput?.focus();
-          }
+      opsPlus.addEventListener('click', () => {
+        if (voiceSession) return cancelVoice();
+        const open = !opsTools.classList.toggle('hidden');
+        opsPlus.setAttribute('aria-expanded', String(open));
+        if (open) opsTools.querySelector('button').focus({ preventScroll: true });
+      });
+      document.addEventListener('click', e => {
+        if (!opsPlus.contains(e.target) && !opsTools.contains(e.target)) closeTools();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !opsTools.classList.contains('hidden')) {
+          closeTools();
+          opsPlus.focus();
         }
       });
-      opsClose?.addEventListener('click', () => {
-        opsDrawer.classList.add('hidden');
-        opsDrawer.classList.remove('show-keyboard');
+      document.getElementById('ops-manual').addEventListener('click', () => {
+        closeTools();
+        openModal(null);
       });
-
-      opsToggleKb?.addEventListener('click', () => {
-        const showing = opsDrawer.classList.toggle('show-keyboard');
-        if (showing) {
-          opsInput?.focus();
-        } else {
-          opsInput?.blur();
+      agent.querySelectorAll('[data-ops]').forEach(btn => {
+        btn.addEventListener('click', () => sendOpsCommand(btn.dataset.ops));
+      });
+      opsInput.addEventListener('input', updateComposer);
+      opsInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          opsForm.requestSubmit();
         }
       });
-
-      document.querySelectorAll('.ops-chip').forEach((chip) => {
-        chip.addEventListener('click', () => {
-          const val = chip.getAttribute('data-ops') || '';
-          if (val.endsWith(' ')) {
-            opsDrawer.classList.add('show-keyboard');
-            opsInput.value = val;
-            opsInput.focus();
-          } else {
-            sendOpsCommand(val);
-          }
-        });
-      });
-
-      opsForm?.addEventListener('submit', (e) => {
+      opsForm.addEventListener('submit', e => {
         e.preventDefault();
-        const txt = opsInput.value.trim();
-        if (!txt || opsBusy) return;
+        const text = opsInput.value.trim();
+        if (!text || opsBusy || voiceSession) return;
         opsInput.value = '';
-        if (isMobile || window.innerWidth <= 820) {
-          opsInput.blur();
-        }
-        sendOpsCommand(txt);
+        if (isMobile || window.innerWidth <= 820) opsInput.blur();
+        sendOpsCommand(text);
       });
 
-      let opsRecorder = null;
-      let opsRecording = false;
-      let opsChunks = [];
+      // Invalidar la sesión antes de detener el micrófono evita envíos tardíos al cambiar de pestaña o día.
+      function cancelVoice() {
+        const session = voiceSession;
+        if (!session) return;
+        voiceSession = null;
+        session.abort?.();
+        opsVoiceLive.classList.add('hidden');
+        opsVoiceLive.textContent = '';
+        setAgentState('idle');
+        updateComposer();
+      }
 
-      async function toggleOpsAudioRecord(triggerBtn, labelEl, idleText) {
-        if (opsRecording && opsRecorder) {
-          opsRecorder.stop();
-          return;
-        }
+      function voiceError(session, message) {
+        if (session !== voiceSession) return;
+        cancelVoice();
+        setAgentState('error', 'Micrófono');
+        appendOpsMsg(message, 'bot', true);
+      }
+
+      async function startVoice(longAudio) {
+        if (voiceSession || opsBusy) return;
+        closeTools();
+        opsInput.blur();
+        const session = {};
+        voiceSession = session;
+        updateComposer();
+        setAgentState('working', 'Escuchando…');
+        opsVoiceLive.textContent = 'Hablá ahora. Tocá × para descartar.';
+        opsVoiceLive.classList.remove('hidden');
         try {
+          if (SpeechAPI && !longAudio) {
+            const recog = new SpeechAPI();
+            recog.lang = 'es-AR';
+            recog.interimResults = true;
+            recog.continuous = false;
+            let transcript = '';
+            session.abort = () => recog.abort();
+            session.finish = () => recog.stop();
+            recog.onresult = ev => {
+              if (voiceSession !== session) return;
+              // Android vuelve a emitir los resultados finales. Leer la lista completa una sola vez.
+              const preview = Array.from(ev.results, result => result[0]?.transcript || '').join(' ').trim();
+              if (preview) opsVoiceLive.textContent = transcript = preview;
+            };
+            recog.onerror = ev => voiceError(session, ev.error === 'no-speech'
+              ? 'No escuché tu mensaje. Probá de nuevo.'
+              : 'No pude usar el dictado. Revisá el permiso del micrófono o escribime.');
+            recog.onend = () => {
+              if (voiceSession !== session) return;
+              session.abort = null;
+              cancelVoice();
+              if (transcript) sendOpsCommand(transcript);
+            };
+            recog.start();
+            return;
+          }
+
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          opsChunks = [];
-          opsRecorder = new MediaRecorder(stream);
-          opsRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) opsChunks.push(ev.data); };
-          opsRecorder.onstop = () => {
-            opsRecording = false;
-            triggerBtn.classList.remove('btn-mic-active');
-            if (labelEl) labelEl.textContent = idleText;
-            else triggerBtn.textContent = idleText;
-            setOpsVoiceLive('');
-            stream.getTracks().forEach((t) => t.stop());
-            const mime = opsRecorder.mimeType || 'audio/webm';
-            const blob = new Blob(opsChunks, { type: mime });
+          const release = () => stream.getTracks().forEach(t => t.stop());
+          if (voiceSession !== session) return release();
+          session.abort = release;
+          const recorder = new MediaRecorder(stream);
+          const chunks = [];
+          session.finish = () => { if (recorder.state === 'recording') recorder.stop(); };
+          session.abort = () => { session.finish(); release(); };
+          recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+          recorder.onerror = () => voiceError(session, 'No pude grabar el audio. Probá escribirme.');
+          recorder.onstop = () => {
+            release();
+            if (voiceSession !== session) return;
+            const mime = recorder.mimeType || 'audio/webm';
             const reader = new FileReader();
             reader.onloadend = () => {
-              const b64 = String(reader.result || '').split(',')[1] || '';
-              if (b64) sendOpsPayload({ audio_base64: b64, audio_mime: mime }, '');
+              if (voiceSession !== session) return;
+              const b64 = String(reader.result || '').split(',')[1];
+              if (!b64) return voiceError(session, 'No recibí audio. Probá de nuevo.');
+              cancelVoice();
+              sendOpsPayload({ audio_base64: b64, audio_mime: mime }, '');
             };
-            reader.readAsDataURL(blob);
+            reader.readAsDataURL(new Blob(chunks, { type: mime }));
           };
-          opsRecording = true;
-          opsRecorder.start();
-          triggerBtn.classList.add('btn-mic-active');
-          if (labelEl) labelEl.textContent = 'Tocá para enviar audio';
-          else triggerBtn.textContent = 'Parar';
-          setOpsVoiceLive('Grabando audio... tocá nuevamente para enviar.');
+          recorder.start();
+          opsVoiceLive.textContent = 'Grabando audio. Tocá el cuadrado para enviar.';
         } catch {
-          setOpsVoiceLive('');
-          appendOpsMsg('No pude acceder al micrófono del dispositivo.', 'bot');
+          voiceError(session, 'No pude acceder al micrófono. Revisá los permisos del navegador.');
         }
       }
-
-      if (SpeechAPI && opsMic) {
-        const opsRecog = new SpeechAPI();
-        opsRecog.lang = 'es-AR';
-        opsRecog.interimResults = true;
-        opsRecog.continuous = false;
-        let opsListening = false;
-        let opsFinalTranscript = '';
-        let opsLatestTranscript = '';
-
-        opsRecog.onstart = () => {
-          opsListening = true;
-          opsFinalTranscript = '';
-          opsLatestTranscript = '';
-          opsMic.classList.add('btn-mic-active');
-          if (opsMicLabel) opsMicLabel.textContent = 'Escuchando... tocar para parar';
-          setOpsVoiceLive('Escuchando... hablá ahora.');
-        };
-        opsRecog.onresult = (ev) => {
-          let interim = '';
-          // Android puede volver a emitir los resultados finales de la misma frase.
-          opsFinalTranscript = '';
-          for (let i = 0; i < ev.results.length; i++) {
-            const chunk = ev.results[i][0]?.transcript || '';
-            if (ev.results[i].isFinal) opsFinalTranscript = (opsFinalTranscript + ' ' + chunk).trim();
-            else interim += ' ' + chunk;
-          }
-          const preview = (opsFinalTranscript + ' ' + interim).trim();
-          if (preview) {
-            opsLatestTranscript = preview;
-            setOpsVoiceLive('Escuché: "' + preview + '"');
-          }
-        };
-        opsRecog.onerror = (ev) => {
-          opsListening = false;
-          opsMic.classList.remove('btn-mic-active');
-          if (opsMicLabel) opsMicLabel.textContent = 'Tocar para hablar';
-          setOpsVoiceLive('');
-          if (ev.error && ev.error !== 'no-speech' && ev.error !== 'aborted') {
-            appendOpsMsg('No pude usar dictado rápido (' + ev.error + '). Probá con el botón Audio.', 'bot');
-          }
-        };
-        opsRecog.onend = () => {
-          const wasListening = opsListening;
-          opsListening = false;
-          opsMic.classList.remove('btn-mic-active');
-          if (opsMicLabel) opsMicLabel.textContent = 'Tocar para hablar';
-          setOpsVoiceLive('');
-          const toSend = (opsFinalTranscript || opsLatestTranscript).trim();
-          opsFinalTranscript = '';
-          opsLatestTranscript = '';
-          if (wasListening && toSend) {
-            sendOpsCommand(toSend);
-          }
-        };
-        opsMic.addEventListener('click', () => {
-          opsInput?.blur();
-          if (opsListening) opsRecog.stop();
-          else opsRecog.start();
-        });
-      } else if (opsMic) {
-        // En navegadores sin Web Speech API (ej. iOS Safari), el botón grande usa grabación Whisper directa
-        opsMic.addEventListener('click', () => {
-          opsInput?.blur();
-          toggleOpsAudioRecord(opsMic, opsMicLabel, 'Tocar para hablar');
-        });
-      }
-
-      opsAudioBtn?.addEventListener('click', () => {
-        opsInput?.blur();
-        toggleOpsAudioRecord(opsAudioBtn, null, 'Audio');
-      });
+      opsStop.addEventListener('click', () => voiceSession?.finish?.());
+      opsMic.addEventListener('click', () => startVoice(false));
+      document.getElementById('ops-audio').addEventListener('click', () => startVoice(true));
+      window.addEventListener('pagehide', cancelVoice);
 
       boot();
     })();

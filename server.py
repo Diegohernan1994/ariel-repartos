@@ -181,7 +181,7 @@ class RepartosHandler(BaseHTTPRequestHandler):
             safe["google_maps_api_key_set"] = bool(s.get("google_maps_api_key"))
             safe["google_maps_api_key"] = _mask_secret(s.get("google_maps_api_key", ""))
             safe["ai_api_key_set"] = bool(s.get("ai_api_key"))
-            safe["ai_api_key"] = _mask_secret(s.get("ai_api_key", ""))
+            safe["ai_api_key"] = "********" if safe["ai_api_key_set"] else ""
             safe["telegram_bot_token_set"] = bool(s.get("telegram_bot_token"))
             safe["telegram_bot_token"] = _mask_secret(s.get("telegram_bot_token", ""))
             safe["telegram_status"] = BOT_STATUS
@@ -447,6 +447,10 @@ class RepartosHandler(BaseHTTPRequestHandler):
                         patch.pop(secret_key, None)
             # Re-geocode origin if origin_address changed
             current = get_settings()
+            if (current.get("ai_api_key") and patch.get("ai_provider", current["ai_provider"]) != current["ai_provider"]
+                    and "ai_api_key" not in patch):
+                self._send_json({"error": "Ingresá una clave del nuevo motor para cambiar de proveedor."}, 400)
+                return
             new_origin = (patch.get("origin_address") or "").strip()
             if new_origin and new_origin != current.get("origin_address"):
                 api_key = patch.get("google_maps_api_key") or current.get("google_maps_api_key") or ""

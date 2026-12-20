@@ -5,6 +5,12 @@ Aplicación liviana para gestionar entregas de ventas por perfiles de Facebook M
 - Geocodificación acotada a **Córdoba Capital y alrededores** (Google Maps Geocoding API opcional + fallback gratuito con OpenStreetMap Nominatim y caché en SQLite).
 - Optimización automática del recorrido **respetando franjas horarias** (Mañana / Siesta / Tarde / Noche) y división en tramos listos para abrir en **Google Maps**.
 
+## Asistente
+
+El inicio permite hablar o escribir. Probá con «Próxima parada», «¿Cuánto le cobro?» y «Pasame su link». El botón **+** abre las acciones de reparto y el formulario de carga. La conversación se conserva al cambiar de sección y se borra al elegir otro día o iniciar una conversación nueva.
+
+Los pedidos de Maps, los resúmenes y las acciones habituales funcionan en modo local. Para consultas con OpenAI, configurá `OPENAI_API_KEY` en el entorno del servicio y volvé a desplegar. El modelo predeterminado es `gpt-4o-mini`. En **Ajustes** podés comprobar el proveedor, el modelo y si hay una clave configurada. Una clave guardada en la base de datos tiene prioridad sobre las variables de entorno.
+
 ## Ejecutar en local
 ```bash
 python server.py
