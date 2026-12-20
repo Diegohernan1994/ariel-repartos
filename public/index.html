@@ -380,7 +380,7 @@
     .modal-head h3 { margin: 0; font-size: 16px; }
 
   </style>
-  <link rel="stylesheet" href="/agent.css?v=9" />
+  <link rel="stylesheet" href="/agent.css?v=10" />
 </head>
 <body class="agent-home">
   <header class="topbar">
@@ -2977,6 +2977,68 @@
         renderSupportThumbs();
       });
 
+      function cancelSupportWithExit() {
+        clearSupportFlow();
+        setAgentState('idle');
+        appendOpsMsg('Cancelé el reporte. Seguimos con tus repartos.', 'bot', true);
+        appendSupportChoices(
+          [{ value: '__home__', label: 'Volver al inicio' }],
+          () => resetChat()
+        );
+      }
+
+      function showSupportStep1() {
+        supportFlow.step = 'category';
+        appendOpsMsg('1/4 · ¿Qué querés reportarle a Diego?', 'bot', true);
+        appendSupportChoices(
+          [
+            { value: 'Error / Falla', label: 'Error / Algo anda mal' },
+            { value: 'Mejora', label: 'Mejora' },
+            { value: 'Nueva función', label: 'Nueva función' },
+            { value: '__cancel__', label: 'Cancelar' },
+          ],
+          (val, label) => {
+            if (val === '__cancel__') return cancelSupportWithExit();
+            handleSupportInput(label, val);
+          }
+        );
+        setAgentState('needs-input', 'Soporte a Diego');
+      }
+
+      function showSupportStep2() {
+        supportFlow.step = 'description';
+        appendOpsMsg('2/4 · Contame con tus palabras qué pasó o qué necesitás (podés dictar por voz o escribir).', 'bot', true);
+        appendSupportChoices(
+          [
+            { value: '__back__', label: 'Volver al paso 1' },
+            { value: '__cancel__', label: 'Cancelar reporte' },
+          ],
+          (val) => {
+            if (val === '__cancel__') return cancelSupportWithExit();
+            if (val === '__back__') return showSupportStep1();
+          }
+        );
+        setAgentState('needs-input', 'Contame el detalle');
+      }
+
+      function showSupportStep3() {
+        supportFlow.step = 'context';
+        appendOpsMsg('3/4 · ¿En qué pantalla o momento pasa, y cómo te gustaría que funcione?', 'bot', true);
+        appendSupportChoices(
+          [
+            { value: 'Sin detalle adicional', label: 'Saltar este paso' },
+            { value: '__back__', label: 'Volver al paso 2' },
+            { value: '__cancel__', label: 'Cancelar reporte' },
+          ],
+          (val) => {
+            if (val === '__cancel__') return cancelSupportWithExit();
+            if (val === '__back__') return showSupportStep2();
+            handleSupportInput(val);
+          }
+        );
+        setAgentState('needs-input', 'Un dato más');
+      }
+
       function showSupportAttachmentsStep() {
         supportFlow.step = 'attachments';
         appendOpsMsg('4/4 · ¿Querés subir alguna captura de pantalla antes de enviárselo a Diego? Podés adjuntar hasta 4 imágenes o tocar Enviar directo.', 'bot', true);
@@ -3000,19 +3062,21 @@
         supportFlow.sendBtn = sendBtn;
         sendBtn.addEventListener('click', () => submitSupportFlow());
 
+        const backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.textContent = 'Volver al paso 3';
+        backBtn.addEventListener('click', () => showSupportStep3());
+
         const cancelBtn = document.createElement('button');
         cancelBtn.type = 'button';
-        cancelBtn.textContent = 'Cancelar';
-        cancelBtn.addEventListener('click', () => {
-          clearSupportFlow();
-          setAgentState('idle');
-          appendOpsMsg('Cancelé el reporte. Cuando quieras, retomamos.', 'bot', true);
-        });
+        cancelBtn.textContent = 'Cancelar reporte';
+        cancelBtn.addEventListener('click', () => cancelSupportWithExit());
 
-        row.append(uploadBtn, sendBtn, cancelBtn);
+        row.append(uploadBtn, sendBtn, backBtn, cancelBtn);
         card.append(thumbs, row);
         opsMessages.appendChild(card);
         opsMessages.scrollTop = opsMessages.scrollHeight;
+        renderSupportThumbs();
         setAgentState('needs-input', 'Adjuntar capturas');
       }
 
@@ -3059,7 +3123,6 @@
         closeTools();
         clearSupportFlow();
         supportFlow.active = true;
-        supportFlow.step = 'category';
         agent.classList.add('in-chat');
         if (showIntro) {
           appendOpsMsg(
@@ -3068,56 +3131,35 @@
             true
           );
         }
-        appendOpsMsg('1/4 · ¿Qué querés reportarle a Diego?', 'bot', true);
-        appendSupportChoices(
-          [
-            { value: 'Error / Falla', label: 'Error / Algo anda mal' },
-            { value: 'Mejora', label: 'Mejora' },
-            { value: 'Nueva función', label: 'Nueva función' },
-            { value: '__cancel__', label: 'Cancelar' },
-          ],
-          (val, label) => {
-            if (val === '__cancel__') {
-              clearSupportFlow();
-              setAgentState('idle');
-              appendOpsMsg('Listo, cancelé el reporte.', 'bot', true);
-              return;
-            }
-            handleSupportInput(label, val);
-          }
-        );
-        setAgentState('needs-input', 'Soporte a Diego');
+        showSupportStep1();
       }
 
       function handleSupportInput(text, forcedCategory = '') {
         const clean = text.trim();
         if (!clean) return;
         const low = clean.toLowerCase();
-        if (/^(cancelar|salir|dejalo|no importa)$/.test(low)) {
+        if (/^(cancelar|cancelar reporte|salir|dejalo|no importa)$/.test(low)) {
           appendOpsMsg(clean, 'user', true);
-          clearSupportFlow();
-          setAgentState('idle');
-          appendOpsMsg('Listo, cancelé el reporte. Seguimos con tus repartos.', 'bot', true);
+          cancelSupportWithExit();
           return;
+        }
+        if (/^(volver|atras|atrás|paso anterior)$/.test(low)) {
+          appendOpsMsg(clean, 'user', true);
+          if (supportFlow.step === 'description') return showSupportStep1();
+          if (supportFlow.step === 'context') return showSupportStep2();
+          if (supportFlow.step === 'attachments') return showSupportStep3();
+          return cancelSupportWithExit();
         }
         appendOpsMsg(clean, 'user', true);
 
         if (supportFlow.step === 'category') {
           supportFlow.category = forcedCategory || clean;
-          supportFlow.step = 'description';
-          appendOpsMsg('2/4 · Contame con tus palabras qué pasó o qué necesitás (podés dictar por voz o escribir).', 'bot', true);
-          setAgentState('needs-input', 'Contame el detalle');
+          showSupportStep2();
           return;
         }
         if (supportFlow.step === 'description') {
           supportFlow.description = clean;
-          supportFlow.step = 'context';
-          appendOpsMsg('3/4 · ¿En qué pantalla o momento pasa, y cómo te gustaría que funcione?', 'bot', true);
-          appendSupportChoices(
-            [{ value: 'Sin detalle adicional', label: 'Saltar este paso' }],
-            (val) => handleSupportInput(val)
-          );
-          setAgentState('needs-input', 'Un dato más');
+          showSupportStep3();
           return;
         }
         if (supportFlow.step === 'context') {
