@@ -380,7 +380,7 @@
     .modal-head h3 { margin: 0; font-size: 16px; }
 
   </style>
-  <link rel="stylesheet" href="/agent.css?v=6" />
+  <link rel="stylesheet" href="/agent.css?v=7" />
 </head>
 <body class="agent-home">
   <header class="topbar">
@@ -2548,7 +2548,6 @@
         greetingTimer = setTimeout(() => portrait.classList.remove('greeting'), 950);
       }
       portrait.addEventListener('click', greet);
-      if (!reduceMotion.matches && !document.hidden) greet();
 
       function animateAgent() {
         morph?.cancel();
@@ -2556,9 +2555,9 @@
         const paused = document.hidden || agent.classList.contains('hidden');
         portrait.classList.toggle('paused', paused);
         const other = { idle: 'inhale', thinking: 'working', working: 'thinking' }[status];
-        if (paused || reduceMotion.matches || !contour.animate || !other) return;
+        if (paused || !contour.animate || !other) return;
         const frames = [status, other, status].map(key => ({ d: 'path("' + silhouettes[key] + '")', easing: 'ease-in-out' }));
-        const duration = { idle: 4200, thinking: 7000, working: 5000 }[status];
+        const duration = { idle: 3600, thinking: 6000, working: 4500 }[status];
         morph = contour.animate(frames, { duration, iterations: Infinity });
       }
 
@@ -2577,10 +2576,11 @@
         document.getElementById('agent-mark').setAttribute('d', marks[status] || '');
         document.getElementById('agent-status').textContent = label;
         animateAgent();
-        if (status === 'complete' && !reduceMotion.matches && !document.hidden) greet();
+        if (status === 'complete' && !document.hidden) greet();
       }
-      reduceMotion.addEventListener?.('change', animateAgent);
       document.addEventListener('visibilitychange', animateAgent);
+      animateAgent();
+      if (!document.hidden) greet();
 
       function updateAgentSummary({pending, total, to_collect_ars}) {
         const next = document.getElementById('agent-next');
