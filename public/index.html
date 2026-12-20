@@ -380,7 +380,7 @@
     .modal-head h3 { margin: 0; font-size: 16px; }
 
   </style>
-  <link rel="stylesheet" href="/agent.css?v=5" />
+  <link rel="stylesheet" href="/agent.css?v=6" />
 </head>
 <body class="agent-home">
   <header class="topbar">
@@ -453,7 +453,7 @@
       <section id="tab-asistente" aria-label="Asistente de repartos">
         <div class="agent-intro">
           <!-- Agent state from 000h by Cojeev (MIT). See /agent-license.txt -->
-          <div class="agent-portrait" data-status="idle">
+          <button type="button" class="agent-portrait" data-status="idle" aria-label="Saludar a la mascota">
             <svg class="agent-field" viewBox="0 0 180 160" fill="none" aria-hidden="true" focusable="false">
               <defs>
                 <radialGradient id="agent-body" cx=".3" cy=".2" r=".85">
@@ -473,22 +473,52 @@
                 </linearGradient>
                 <path id="agent-contour" d="M90 24C116 17 151 32 153 60C157 84 139 96 124 116C111 135 81 141 59 126C34 113 22 85 32 61C43 36 65 31 90 24Z" />
                 <clipPath id="agent-clip"><use href="#agent-contour" /></clipPath>
+                <path id="agent-star" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" />
               </defs>
-              <ellipse cx="92" cy="139" rx="43" ry="5" fill="var(--agent-deep)" opacity=".12" />
-              <use href="#agent-contour" fill="url(#agent-body)" />
-              <g clip-path="url(#agent-clip)">
-                <g class="agent-folds">
-                  <path d="M15 61C51 32 81 110 128 89C165 72 142 24 105 14C163 7 181 113 125 142C74 168 20 125 15 61Z" fill="url(#agent-fold)" />
-                  <path d="M26 48C64 18 59 134 119 110C147 99 132 71 155 47" stroke="url(#agent-rim)" stroke-width="1.2" />
-                  <path d="M30 44C69 19 58 139 125 111C151 99 136 69 159 43" stroke="url(#agent-rim)" stroke-width=".65" opacity=".75" />
-                  <path d="M35 42C74 26 64 143 131 109C154 97 141 65 162 40" stroke="url(#agent-rim)" stroke-width=".5" opacity=".5" />
-                  <path d="M24 92C47 78 93 148 139 118" stroke="var(--agent-deep)" stroke-opacity=".25" stroke-width="14" />
+              <g class="agent-shadow">
+                <ellipse cx="91" cy="141" rx="43" ry="5" fill="var(--agent-deep)" opacity=".18" />
+              </g>
+              <g class="agent-hop">
+                <g class="agent-body">
+                  <use href="#agent-contour" fill="url(#agent-body)" />
+                  <g clip-path="url(#agent-clip)">
+                    <g class="agent-folds">
+                      <path d="M15 61C51 32 81 110 128 89C165 72 142 24 105 14C163 7 181 113 125 142C74 168 20 125 15 61Z" fill="url(#agent-fold)" />
+                      <path d="M26 48C64 18 59 134 119 110C147 99 132 71 155 47" stroke="url(#agent-rim)" stroke-width="1.2" />
+                      <path d="M30 44C69 19 58 139 125 111C151 99 136 69 159 43" stroke="url(#agent-rim)" stroke-width=".65" opacity=".75" />
+                      <path d="M35 42C74 26 64 143 131 109C154 97 141 65 162 40" stroke="url(#agent-rim)" stroke-width=".5" opacity=".5" />
+                      <path d="M24 92C47 78 93 148 139 118" stroke="var(--agent-deep)" stroke-opacity=".25" stroke-width="14" />
+                    </g>
+                  </g>
+                  <use href="#agent-contour" stroke="url(#agent-rim)" stroke-width="1.2" />
+                  <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <g class="agent-gaze">
+                      <path class="agent-eyes" d="M77 76v6M101 76v6" stroke-width="3" />
+                      <path class="agent-smile" d="M83 91q6 5 12 0" />
+                    </g>
+                    <g class="agent-grin">
+                      <ellipse cx="70" cy="88" rx="6" ry="3" fill="#e88394" stroke="none" />
+                      <ellipse cx="108" cy="88" rx="6" ry="3" fill="#e88394" stroke="none" />
+                      <path d="M73 81q4-8 8 0M97 81q4-8 8 0M81 90q8 10 16 0" />
+                    </g>
+                    <path id="agent-mark" />
+                  </g>
                 </g>
               </g>
-              <use href="#agent-contour" stroke="url(#agent-rim)" stroke-width="1.2" />
-              <path id="agent-face" d="M77 77v5M101 77v5M84 91q6 4 12 0" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+              <g class="agent-stars">
+                <g transform="translate(24 35)"><use href="#agent-star" fill="#e6ad35" /></g>
+                <g transform="translate(152 22)"><use href="#agent-star" fill="#e78ab6" /></g>
+                <g transform="translate(166 44) scale(.65)"><use href="#agent-star" fill="#e6ad35" /></g>
+              </g>
+              <g class="agent-sound" stroke="#c96391" stroke-width="3.5" stroke-linecap="round">
+                <path d="M19 69q-5 10 0 20M161 69q5 10 0 20" />
+                <path d="M11 61q-9 18 0 36M169 61q9 18 0 36" />
+              </g>
+              <g class="agent-dots" fill="#637fa6">
+                <circle cx="142" cy="23" r="3" /><circle cx="153" cy="23" r="3" /><circle cx="164" cy="23" r="3" />
+              </g>
             </svg>
-          </div>
+          </button>
           <div class="agent-copy">
             <h1 id="agent-greeting">¿Qué hacemos hoy?</h1>
             <button type="button" id="agent-summary" title="Ver entregas">
@@ -2485,6 +2515,7 @@
       // Forma del agente según su estado, adaptada de 000h (Cojeev).
       const silhouettes = {
         idle: "M90 24C116 17 151 32 153 60C157 84 139 96 124 116C111 135 81 141 59 126C34 113 22 85 32 61C43 36 65 31 90 24Z",
+        inhale: "M90 21C119 19 148 35 150 61C152 87 145 103 125 120C105 137 81 138 60 127C37 116 25 93 31 65C37 39 64 23 90 21Z",
         thinking: "M90 18C120 27 132 19 148 51C163 78 141 92 135 116C127 146 94 137 68 129C40 123 18 98 30 70C40 48 66 7 90 18Z",
         working: "M90 17C114 11 156 41 151 65C146 85 165 110 134 123C106 140 85 121 61 131C34 140 17 94 30 71C44 47 68 25 90 17Z",
         "needs-input": "M90 27C121 20 147 29 145 61C143 82 162 111 134 125C108 138 91 114 65 127C35 140 28 101 31 76C34 48 62 33 90 27Z",
@@ -2509,29 +2540,44 @@
       let opsBusy = false;
       let voiceSession = null;
       let morph = null;
+      let greetingTimer;
+
+      function greet() {
+        if (portrait.classList.contains('greeting')) return;
+        portrait.classList.add('greeting');
+        greetingTimer = setTimeout(() => portrait.classList.remove('greeting'), 950);
+      }
+      portrait.addEventListener('click', greet);
+      if (!reduceMotion.matches && !document.hidden) greet();
 
       function animateAgent() {
         morph?.cancel();
         const status = portrait.dataset.status;
-        if (document.hidden || agent.classList.contains('hidden') || reduceMotion.matches ||
-            !contour.animate || !['thinking', 'working'].includes(status)) return;
-        const other = status === 'thinking' ? 'working' : 'thinking';
+        const paused = document.hidden || agent.classList.contains('hidden');
+        portrait.classList.toggle('paused', paused);
+        const other = { idle: 'inhale', thinking: 'working', working: 'thinking' }[status];
+        if (paused || reduceMotion.matches || !contour.animate || !other) return;
         const frames = [status, other, status].map(key => ({ d: 'path("' + silhouettes[key] + '")', easing: 'ease-in-out' }));
-        morph = contour.animate(frames, { duration: status === 'working' ? 5000 : 7000, iterations: Infinity });
+        const duration = { idle: 4200, thinking: 7000, working: 5000 }[status];
+        morph = contour.animate(frames, { duration, iterations: Infinity });
       }
 
       function setAgentState(status, label = 'Asistente') {
-        const faces = {
-          idle: 'M77 77v5M101 77v5M84 91q6 4 12 0',
+        const marks = {
           complete: 'm77 79 9 9 19-21',
           error: 'M90 66v16M90 91h.01',
           'needs-input': 'M84 72a7 7 0 0 1 14 0c0 5-8 6-8 11M90 92h.01',
         };
+        if (status !== portrait.dataset.status) {
+          clearTimeout(greetingTimer);
+          portrait.classList.remove('greeting');
+        }
         portrait.dataset.status = status;
         contour.setAttribute('d', silhouettes[status]);
-        document.getElementById('agent-face').setAttribute('d', faces[status] || 'M77 77v5M101 77v5M85 91h10');
+        document.getElementById('agent-mark').setAttribute('d', marks[status] || '');
         document.getElementById('agent-status').textContent = label;
         animateAgent();
+        if (status === 'complete' && !reduceMotion.matches && !document.hidden) greet();
       }
       reduceMotion.addEventListener?.('change', animateAgent);
       document.addEventListener('visibilitychange', animateAgent);
