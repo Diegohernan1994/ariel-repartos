@@ -380,7 +380,7 @@
     .modal-head h3 { margin: 0; font-size: 16px; }
 
   </style>
-  <link rel="stylesheet" href="/agent.css?v=7" />
+  <link rel="stylesheet" href="/agent.css?v=8" />
 </head>
 <body class="agent-home">
   <header class="topbar">
@@ -473,6 +473,13 @@
                 </linearGradient>
                 <path id="agent-contour" d="M90 24C116 17 151 32 153 60C157 84 139 96 124 116C111 135 81 141 59 126C34 113 22 85 32 61C43 36 65 31 90 24Z" />
                 <clipPath id="agent-clip"><use href="#agent-contour" /></clipPath>
+                <path id="cat-shield-path" d="M0 0H22V14.5C22 21.5 16.5 25 11 27.5C5.5 25 0 21.5 0 14.5Z" />
+                <clipPath id="cat-shield-clip"><use href="#cat-shield-path" /></clipPath>
+                <linearGradient id="jersey-shade" x1="25" y1="86" x2="155" y2="140" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#05132e" stop-opacity=".18" />
+                  <stop offset=".45" stop-color="#ffffff" stop-opacity=".04" />
+                  <stop offset="1" stop-color="#05132e" stop-opacity=".3" />
+                </linearGradient>
                 <path id="agent-star" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" />
               </defs>
               <g class="agent-shadow">
@@ -487,34 +494,61 @@
                       <path d="M26 48C64 18 59 134 119 110C147 99 132 71 155 47" stroke="url(#agent-rim)" stroke-width="1.2" />
                       <path d="M30 44C69 19 58 139 125 111C151 99 136 69 159 43" stroke="url(#agent-rim)" stroke-width=".65" opacity=".75" />
                       <path d="M35 42C74 26 64 143 131 109C154 97 141 65 162 40" stroke="url(#agent-rim)" stroke-width=".5" opacity=".5" />
-                      <path d="M24 92C47 78 93 148 139 118" stroke="var(--agent-deep)" stroke-opacity=".25" stroke-width="14" />
+                    </g>
+                    <!-- Camiseta albiazul de Talleres de Córdoba -->
+                    <g class="agent-jersey">
+                      <path d="M18 85Q90 95 162 85V148H18Z" fill="#ffffff" />
+                      <rect x="28" y="83" width="14" height="65" fill="#0a265c" />
+                      <rect x="56" y="85" width="14" height="63" fill="#0a265c" />
+                      <rect x="83" y="86" width="14" height="62" fill="#0a265c" />
+                      <rect x="110" y="85" width="14" height="63" fill="#0a265c" />
+                      <rect x="138" y="83" width="14" height="65" fill="#0a265c" />
+                      <path d="M18 85Q90 95 162 85V148H18Z" fill="url(#jersey-shade)" />
+                      <!-- Cuello en V albiazul -->
+                      <path d="M64 86L90 98L116 86" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M64 86L90 98L116 86" stroke="#0a265c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                      <!-- Escudo C.A.T. (Talleres de Córdoba) en el pecho -->
+                      <g transform="translate(101 97)">
+                        <use href="#cat-shield-path" fill="#ffffff" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" />
+                        <g clip-path="url(#cat-shield-clip)">
+                          <rect x="0" y="0" width="22" height="28" fill="#ffffff" />
+                          <rect x="0" y="8.5" width="3.5" height="20" fill="#0a265c" />
+                          <rect x="6.2" y="8.5" width="3.5" height="20" fill="#0a265c" />
+                          <rect x="12.3" y="8.5" width="3.5" height="20" fill="#0a265c" />
+                          <rect x="18.5" y="8.5" width="3.5" height="20" fill="#0a265c" />
+                          <rect x="0" y="0" width="22" height="8.5" fill="#ffffff" />
+                          <line x1="0" y1="8.5" x2="22" y2="8.5" stroke="#0a265c" stroke-width="1" />
+                          <text x="11" y="6.6" text-anchor="middle" fill="#0a265c" font-family="DM Sans, Arial, sans-serif" font-size="5.6" font-weight="800" letter-spacing=".2">C.A.T.</text>
+                        </g>
+                        <use href="#cat-shield-path" stroke="#0a265c" stroke-width="1.35" stroke-linejoin="round" />
+                      </g>
                     </g>
                   </g>
                   <use href="#agent-contour" stroke="url(#agent-rim)" stroke-width="1.2" />
                   <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <g class="agent-gaze">
-                      <path class="agent-eyes" d="M77 76v6M101 76v6" stroke-width="3" />
-                      <path class="agent-smile" d="M83 91q6 5 12 0" />
+                      <path class="agent-eyes" d="M77 58v6M101 58v6" stroke-width="3" />
+                      <path class="agent-smile" d="M83 73q6 5 12 0" />
                     </g>
                     <g class="agent-grin">
-                      <ellipse cx="70" cy="88" rx="6" ry="3" fill="#e88394" stroke="none" />
-                      <ellipse cx="108" cy="88" rx="6" ry="3" fill="#e88394" stroke="none" />
-                      <path d="M73 81q4-8 8 0M97 81q4-8 8 0M81 90q8 10 16 0" />
+                      <ellipse cx="70" cy="70" rx="6" ry="3" fill="#e88394" stroke="none" />
+                      <ellipse cx="108" cy="70" rx="6" ry="3" fill="#e88394" stroke="none" />
+                      <path d="M73 63q4-8 8 0M97 63q4-8 8 0M81 72q8 10 16 0" />
                     </g>
                     <path id="agent-mark" />
                   </g>
                 </g>
               </g>
               <g class="agent-stars">
-                <g transform="translate(24 35)"><use href="#agent-star" fill="#e6ad35" /></g>
-                <g transform="translate(152 22)"><use href="#agent-star" fill="#e78ab6" /></g>
-                <g transform="translate(166 44) scale(.65)"><use href="#agent-star" fill="#e6ad35" /></g>
+                <g transform="translate(24 35)"><use href="#agent-star" fill="#0a265c" /></g>
+                <g transform="translate(152 22)"><use href="#agent-star" fill="#e6ad35" /></g>
+                <g transform="translate(166 44) scale(.65)"><use href="#agent-star" fill="#1d4e89" /></g>
               </g>
-              <g class="agent-sound" stroke="#c96391" stroke-width="3.5" stroke-linecap="round">
+              <g class="agent-sound" stroke="#0a265c" stroke-width="3.5" stroke-linecap="round">
                 <path d="M19 69q-5 10 0 20M161 69q5 10 0 20" />
                 <path d="M11 61q-9 18 0 36M169 61q9 18 0 36" />
               </g>
-              <g class="agent-dots" fill="#637fa6">
+              <g class="agent-dots" fill="#0a265c">
                 <circle cx="142" cy="23" r="3" /><circle cx="153" cy="23" r="3" /><circle cx="164" cy="23" r="3" />
               </g>
             </svg>
@@ -2563,9 +2597,9 @@
 
       function setAgentState(status, label = 'Asistente') {
         const marks = {
-          complete: 'm77 79 9 9 19-21',
-          error: 'M90 66v16M90 91h.01',
-          'needs-input': 'M84 72a7 7 0 0 1 14 0c0 5-8 6-8 11M90 92h.01',
+          complete: 'm77 62 9 9 19-21',
+          error: 'M90 50v15M90 73h.01',
+          'needs-input': 'M84 55a7 7 0 0 1 14 0c0 5-8 6-8 11M90 74h.01',
         };
         if (status !== portrait.dataset.status) {
           clearTimeout(greetingTimer);

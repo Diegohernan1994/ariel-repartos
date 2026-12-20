@@ -1,7 +1,7 @@
-const CACHE_NAME = 'ariel-repartos-v7';
+const CACHE_NAME = 'ariel-repartos-v8';
 const SHELL_ASSETS = [
   '/',
-  '/agent.css?v=7',
+  '/agent.css?v=8',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
